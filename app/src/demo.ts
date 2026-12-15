@@ -17,7 +17,7 @@ export const DEMO_ME: Me = {
 export const SAMPLE: [number, string][] = [
   [58, 'salary 50k aayi'], [57, 'rent 15000 diya'], [55, 'nimbus card se groceries 1800'], [52, 'zomato 420'],
   [49, 'petrol 500'], [46, 'netflix 199'], [44, 'swiggy 380'], [41, 'electricity bill 1650'], [38, 'chai 20 samosa 30'],
-  [34, 'Rohan ko 4000 udhaar diye'], [31, 'salary 50k aayi'], [30, 'rent 15000 diya'], [27, 'zomato 560'],
+  [34, 'Rohan ko 4000 udhaar diye'], [30, 'rent 15000 diya'], [27, 'zomato 560'],
   [25, 'gym 1200 nimbus card se'], [22, 'rapido 140'], [20, 'Meher se 1500 udhaar liye'], [18, 'swiggy 310'],
   [15, 'medicines 640'], [12, 'nimbus card se shoes 2499'], [10, 'zomato 290'], [8, 'cigarettes 340'],
   [6, 'Rohan ne 1500 wapas kiye'], [4, 'petrol 600 aur chai 40'], [2, 'swiggy 450'], [1, 'auto 90'], [0, 'chai 20'],
@@ -35,7 +35,8 @@ export async function seedDemo(books: Books): Promise<string[]> {
   }
   await saveCategory(books, null, { kind: 'expense', builtin: null, name: 'Cigarettes', icon: '🚬', parent: null, words: ['cigarettes', 'cigarette'], hidden: false })
   const now = today()
-  for (const [ago, text] of SAMPLE) {
+  // this month's salary came on the 1st, so this month has money in as well as out
+  for (const [ago, text] of [...SAMPLE, [Number(now.slice(8, 10)) - 1, 'salary 50k aayi'] as const]) {
     const ctx = await books.parseContext()
     for (const p of books.core.parse(text, { ...ctx, today: addDays(now, -ago) })) {
       const d = toDraft(p, text)

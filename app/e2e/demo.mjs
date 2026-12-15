@@ -21,7 +21,7 @@ const check = (name, ok, detail = '') => {
 try {
   await page.goto(`${base}/hisaab/`)
   await page.locator('.sync').waitFor({ timeout: 15000 })
-  check('opens without signing in, marked as a demo', (await page.locator('.sync').innerText()).includes('Demo'))
+  check('opens without signing in, marked as a demo', /demo/i.test(await page.locator('.sync').innerText()))
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${out}/demo-01-home.png` })
   const bar = page.getByPlaceholder(/chai 20/)

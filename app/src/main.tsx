@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { DEMO } from './demo'
 import { boot, store } from './store'
 import { App } from './ui/App'
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/jetbrains-mono'
 import './styles.css'
 
 document.documentElement.lang = store.state.lang
