@@ -32,6 +32,8 @@ enum class Role : std::uint8_t {
     AskWord,      // a question only when no amount is said: "spending this week" vs "spending 200 on chai"
     And,          // and / aur: joins numbers ("two hundred and fifty") or separates entries
     Stop,         // filler, left out of notes
+    Pronoun,      // value: the person role (1 to, 2 from, 3 by, 4 whose): "usne", "usko" = the person just named
+    Measure,      // kg, months, baje: "3 kg", "7 baje" count something, they are not rupees
 };
 
 enum class DateWordKind : std::int32_t { Today, Kal, Parso, Yesterday, Tomorrow, DayBeforeYesterday, DayAfterTomorrow };

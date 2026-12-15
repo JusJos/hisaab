@@ -228,3 +228,17 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
   opens Food to show Zomato and Swiggy and can make a new category on the spot; Me › Categories edits them all
   (name, emoji, where it sits, words, hide, delete). Siri uses your names and skips hidden categories.
 - Checked in Chrome (`app/e2e/categories.mjs`, 11 checks). Tests: core 37 (2422 checks), server 205, app 105.
+
+### Refinement: long sentences
+- Measured on 48 long Hinglish sentences first; 9 were wrong. Fixed in the core:
+  - lists said without "aur" ("chai 20 samosa 30 auto 50", "500 on groceries 200 on fruits") are cut so each
+    piece has one amount and names its own thing; if no cut does ("3 cigarette 60", "bill 2400 mera share 800")
+    it stays one entry and the app asks which amount;
+  - "7 baje", "3 kg", "2 mahine" count something else, not rupees;
+  - "usne" / "usko" mean the person just named ("Rohan ko 2000 diye aur usne 500 wapas kiye": collect from Rohan);
+  - "uber se ghar aaya 350" is a ride (aaya: came), "salary aayi" is still income;
+  - a 4-letter typo keeps its first letter ("cold drink" is not gold);
+  - more words (popcorn, jacket, maid, protein, hotel, vegetables) and fewer filler words in notes.
+- Still not read: your own words typed in Devanagari ("ज़ोमैटो" for zomato); "1 jan ko emi 12000" said in
+  December is last January (as "25/12 cake" is), fixed with one tap on the date.
+- Tests: core 38 (15 long sentences), server 205, app 105.

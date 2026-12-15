@@ -241,3 +241,55 @@ TEST(your_own_categories) {
         CHECK_EQ(several[1].category.value_or("-"), std::string("e:cig"));
     }
 }
+
+// Long sentences, as people say them: several entries, with or without "aur" between them.
+TEST(long_sentences_become_every_entry_in_them) {
+    ParseContext c = base();
+    c.people = {"Rohan", "Meher"};
+    c.words.emplace_back("zomato", "e:zomato");
+    c.words.emplace_back("swiggy", "e:swiggy");
+    c.words.emplace_back("cigarettes", "e:cig");
+    c.words.emplace_back("cigarette", "e:cig");
+    c.words.emplace_back("sutta", "e:cig");
+    struct Long {
+        const char* text;
+        std::vector<std::string> want;  // intent amount category-or-person per entry
+    };
+    const std::vector<Long> cases = {
+        {"aaj zomato pe 450, swiggy 300, cigarettes 200 aur Rohan ko 500 diye",
+         {"expense 450 e:zomato", "expense 300 e:swiggy", "expense 200 e:cig", "pay_to 500 Rohan"}},
+        {"aaj ka kharcha: chai 20 samosa 30 auto 50", {"expense 20 food", "expense 30 food", "expense 50 travel"}},
+        {"breakfast 120 lunch 250 dinner 400", {"expense 120 food", "expense 250 food", "expense 400 food"}},
+        {"uber 230 ola 180 rapido 90", {"expense 230 travel", "expense 180 travel", "expense 90 travel"}},
+        {"yesterday i spent 500 on groceries 200 on fruits and 100 on milk",
+         {"expense 500 groceries", "expense 200 groceries", "expense 100 groceries"}},
+        {"2.5k ka jacket liya 1.2k ke shoes", {"expense 2500 shopping", "expense 1200 shopping"}},
+        {"kal raat dinner 1200 ka hua aur uber se ghar aaya 350", {"expense 1200 food", "expense 350 travel"}},
+        {"Rohan ko 2000 udhaar diye aur usne 500 wapas kar diye", {"lend 2000 Rohan", "collect 500 Rohan"}},
+        {"aaj office ke paas momos 80 khaye, cold drink 40 aur cigarette 30",
+         {"expense 80 food", "expense 40 food", "expense 30 e:cig"}},
+        {"salary 50000 aayi aur usme se 15000 rent diya", {"income 50000 salary", "expense 15000 rent"}},
+        {"is mahine ka rent 15000 aur maid ko 3000", {"expense 15000 rent", "expense 3000 bills"}},
+        // one entry, not a list: a count, a share of a bill, a time, a weight
+        {"aaj 3 cigarette li 60 ki", {"expense 60 e:cig"}},
+        {"aaj subah 7 baje chai 20 pi", {"expense 20 food"}},
+        {"3 kg aloo 60", {"expense 60 groceries"}},
+        {"2 mahine ka rent 30000", {"expense 30000 rent"}},
+    };
+    const Parser p;
+    for (const Long& l : cases) {
+        const auto rs = p.parse(l.text, c);
+        std::vector<std::string> got;
+        for (const ParseResult& r : rs)
+            got.push_back(r.intent + " " + (r.amount ? std::to_string(r.amount->paise() / 100) : "-") + " " +
+                          r.category.value_or(r.person.value_or("-")));
+        if (got != l.want) {
+            std::string g;
+            for (const auto& x : got) g += "[" + x + "] ";
+            check::fail(__FILE__, __LINE__, std::string(l.text) + " -> " + g);
+        }
+        ++check::checks();
+    }
+    // the list's ambiguity stays visible when nothing names the pieces apart
+    CHECK(p.parse("bill 2400 aaya mera share 800", c)[0].amount_ambiguous);
+}

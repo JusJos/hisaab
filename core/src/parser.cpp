@@ -136,6 +136,7 @@ struct Sentence {
     PersonRole person_role = PersonRole::None;
     std::vector<CategoryFound> categories;
     int category_unit = -1;
+    std::string previous_person;  // named in the entry before: "usne" / "usko" mean them
 
     bool cue(Cue c) const { return cues[static_cast<std::size_t>(c)]; }
     Unit* at(std::size_t i) { return i >= from && i < to ? &units[i] : nullptr; }
@@ -455,6 +456,10 @@ public:
                 ++i;
                 continue;
             }
+            if (Unit* m = s.at(g->end); m && m->has(Role::Measure)) {  // "7 baje", "3 kg", "12 months"
+                i = g->end;
+                continue;
+            }
             Candidate c{*g};
             if (Unit* p = s.at(g->first - 1); p && p->claim.empty() && p->has(Role::Currency)) c.currency_before = 1;
             if (Unit* a = s.at(g->end); a && a->claim.empty()) {
@@ -624,7 +629,7 @@ public:
     }
 };
 
-// One wrong, missing, extra or swapped letter in a word of 4-7 letters, two from 8 letters. If the nearest
+// One wrong, missing, extra or swapped letter in a word of 4-7 letters (not the first of 4), two from 8 letters. If the nearest
 // words belong to different categories, it is not a match: better to ask than to guess.
 bool spelling_match(const Unit& u, int& category) {
     if (u.devanagari || u.number) return false;
@@ -632,13 +637,16 @@ bool spelling_match(const Unit& u, int& category) {
     const std::u32string q = to_u32(u.key);
     const int allowed = q.size() >= 8 ? 2 : q.size() >= 4 ? 1 : 0;
     if (allowed == 0) return false;
+    // In a 4-letter word one changed letter is often another word ("cold" is not "gold"); people rarely
+    // mistype the first letter, so it has to match.
+    const auto first_ok = [&](const std::u32string& w) { return q.size() > 4 || (!w.empty() && w[0] == q[0]); };
     int best = allowed + 1;
     int cat = -1;
     bool tie = false;
     for (const auto& [node, lev] : lex.fuzzy.within(q, 2 * allowed)) {
         (void)lev;
         const int d = osa_distance(q, lex.fuzzy.word(node));
-        if (d > allowed) continue;
+        if (d > allowed || !first_ok(lex.fuzzy.word(node))) continue;
         const int c = lex.fuzzy_words[lex.fuzzy.id(node)].second;
         if (d < best) best = d, cat = c, tie = false;
         else if (d == best && c != cat) tie = true;
@@ -682,6 +690,20 @@ public:
                 take(s, i, role);
                 return;
             }
+        }
+        if (s.previous_person.empty()) return;
+        for (std::size_t i = s.from; i < s.to; ++i) {  // "... aur usne 500 wapas kiye": the person just named
+            const Unit& u = s.units[i];
+            const std::optional<std::int32_t> v = u.get(Role::Pronoun);
+            if (!u.claim.empty() || !v) continue;
+            const auto role = static_cast<PersonRole>(*v);
+            if (!money_between_people(s, i, role)) continue;
+            s.claim(i, "person");
+            s.person_unit = static_cast<int>(i);
+            s.person_role = role;
+            s.r.person = s.previous_person;
+            s.span(u.begin, u.end, "person");
+            return;
         }
     }
 
@@ -807,7 +829,8 @@ private:
             if (s.cue(Cue::Received)) return "receive_from";
             return "pay_to";
         }
-        if ((s.cue(Cue::Received) || any_income) && !spent) return "income";
+        // "salary aayi", "50k aaye" are income; "uber se ghar aaya 350" is a ride home (aaya: came)
+        if (!spent && (any_income || (s.cue(Cue::Received) && !any_expense))) return "income";
         if (s.r.amount || any_expense || spent || s.cue(Cue::Took)) return "expense";
         return "unknown";
     }
@@ -981,6 +1004,79 @@ bool has_amount(const ParseContext& ctx, std::vector<Unit> units, std::size_t fr
     return s.r.amount.has_value();
 }
 
+// A word that names what money was for: a category word, a name, a shop, anything not in the lexicon.
+// Little words, verbs, dates, amounts and ways to pay are not.
+bool is_item(const Unit& u) {
+    return u.word() && u.claim.empty() && (u.has(Role::Category) || u.has(Role::Relation) || u.roles.empty());
+}
+
+// "chai 20 samosa 30 auto 50" and "500 on groceries 200 on fruits" are lists said without "aur". A stretch
+// with several amounts is cut so that each piece has one amount and names its own thing; if no cut does that
+// ("3 cigarette 60", "bill 2400 mera share 800"), it stays one entry and the app asks which amount.
+std::vector<std::pair<std::size_t, std::size_t>> split_list(const ParseContext& ctx, std::vector<Unit> units,
+                                                            std::size_t from, std::size_t to) {
+    Sentence s(ctx, units, from, to);
+    DateRecognizer{}.run(s);  // "20 dec ko" is a date, not ₹20
+    std::vector<std::pair<std::size_t, std::size_t>> amounts;
+    for (std::size_t i = from; i < to;) {
+        if (!units[i].claim.empty() || !units[i].numberish()) {
+            ++i;
+            continue;
+        }
+        const auto g = read_amount(s, i);
+        if (!g) {
+            ++i;
+            continue;
+        }
+        Unit* next = s.at(g->end);
+        const bool count = g->digits && !g->multiplier && g->paise < 1000 &&  // "2 samosa 3 chai": how many
+                           !(next && next->has(Role::Currency)) && !(s.at(g->first - 1) && s.at(g->first - 1)->has(Role::Currency));
+        if ((g->digits || g->multiplier) && !count && !(next && next->has(Role::Measure))) {  // not "ek chai", "7 baje"
+            std::size_t a = g->first, b = g->end;
+            if (Unit* p = s.at(a - 1); p && p->claim.empty() && p->has(Role::Currency)) --a;
+            if (next && next->claim.empty() && next->has(Role::Currency)) ++b;
+            amounts.emplace_back(a, b);
+        }
+        i = g->end;
+    }
+    if (amounts.size() < 2) return {{from, to}};
+    const auto items = [&](std::size_t a, std::size_t b) {
+        return std::count_if(units.begin() + static_cast<std::ptrdiff_t>(a), units.begin() + static_cast<std::ptrdiff_t>(b), is_item);
+    };
+    const auto all_named = [&](const std::vector<std::pair<std::size_t, std::size_t>>& pieces) {
+        return std::all_of(pieces.begin(), pieces.end(), [&](const auto& p) { return items(p.first, p.second) > 0; });
+    };
+    // the thing before its amount: "chai 20 | samosa 30" (the verbs after an amount stay with it)
+    std::vector<std::pair<std::size_t, std::size_t>> before;
+    bool ok_before = true;
+    std::size_t start = from;
+    for (std::size_t k = 0; k + 1 < amounts.size() && ok_before; ++k) {
+        std::size_t cut = amounts[k].second;
+        while (cut < amounts[k + 1].first && !is_item(units[cut])) ++cut;
+        if (cut == amounts[k + 1].first) ok_before = false;
+        before.emplace_back(start, cut);
+        start = cut;
+    }
+    before.emplace_back(start, to);
+    ok_before = ok_before && all_named(before);
+    // the thing after its amount: "500 on groceries | 200 on fruits"
+    std::vector<std::pair<std::size_t, std::size_t>> after;
+    start = from;
+    for (std::size_t k = 0; k + 1 < amounts.size(); ++k) {
+        after.emplace_back(start, amounts[k + 1].first);
+        start = amounts[k + 1].first;
+    }
+    after.emplace_back(start, to);
+    const bool ok_after = all_named(after);
+    if (ok_before && ok_after) {  // both read: go by the ends ("spent 500 on groceries 200 on fruits")
+        const bool lead = items(from, amounts.front().first) > 0, trail = items(amounts.back().second, to) > 0;
+        return !lead && trail ? after : before;
+    }
+    if (ok_before) return before;
+    if (ok_after) return after;
+    return {{from, to}};
+}
+
 }  // namespace
 
 std::vector<ParseResult> Parser::parse(std::string_view text, const ParseContext& ctx) const {
@@ -1002,11 +1098,16 @@ std::vector<ParseResult> Parser::parse(std::string_view text, const ParseContext
         else entries.push_back(p);
     }
     if (entries.empty()) entries.emplace_back(0, units.size());
+    std::vector<std::pair<std::size_t, std::size_t>> listed;  // lists said without "aur"
+    for (const auto& [from, to] : entries)
+        for (const auto& piece : split_list(ctx, units, from, to)) listed.push_back(piece);
+    entries = std::move(listed);
 
     std::vector<ParseResult> results;
     std::vector<DateExpr> dates;
     for (const auto& [from, to] : entries) {
         Sentence s(ctx, units, from, to);
+        if (!results.empty() && results.back().person) s.previous_person = *results.back().person;
         for (const auto& r : chain()) r->run(s);
         dates.push_back(s.date);
         results.push_back(std::move(s.r));

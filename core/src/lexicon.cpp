@@ -184,10 +184,25 @@ const Row kRows[] = {
      Role::AskWord, 0},
     {"i|my|mine|mera|meri|mere|maine|mene|hum|humne|we|our|hamara|the|a|an|of|is|was|were|are|am|be|been|hai|hain|"
      "h|he|hy|tha|thi|thhe|kiya|kiye|kia|kar|kara|karke|krke|kr|ho|hua|hue|hui|gaya|gaye|gayi|gya|gye|gyi|wala|"
-     "wale|wali|vala|vale|vali|only|just|bas|sirf|some|kuch|thoda|ji|bhi|toh|na|ab|yeh|ye|wo|woh|us|un|iss|unhe|"
-     "unko|lekin|but|so|then|phir|fir|please|pls|plz|ok|okay|money|paisa|paise|paisay|amount|it|this|that|"
+     "wale|wali|vala|vale|vali|only|just|bas|sirf|some|kuch|thoda|ji|bhi|toh|na|ab|yeh|ye|wo|woh|us|un|iss|"
+     "lekin|but|so|then|phir|fir|please|pls|plz|ok|okay|money|paisa|paise|paisay|amount|it|this|that|usme|isme|jisme|jo|jis|"
+     "went|go|going|came|subah|savere|dopahar|shaam|sham|raat|morning|evening|night|afternoon|tonight|paas|"
+     "pi|piya|piyi|piye|khaya|khaye|khayi|khaaya|mangaya|mangayi|mangaye|mangwaya|mangwayi|mangwaye|dalwaya|"
+     "dalwayi|dalwaye|dalaya|bharwaya|bharvaya|bharwayi|karwaya|karaya|renew|renewed|"
      "मैंने|मैं|मेरा|मेरी|मेरे|है|हैं|था|थी|थे|किया|किए|किये|कर|हुआ|हुए|गया|गए|गई|भी|तो|ये|वो|पैसे",
      Role::Stop, 0},
+
+    // ---- the person just named: "Rohan ko 2000 diye aur usne 500 wapas kiye"
+    {"usko|use|unko|unhe|unhein|isko|inko|him|उसको|उसे|उनको|उन्हें", Role::Pronoun, 1},
+    {"usse|unse|usase|उससे|उनसे", Role::Pronoun, 2},
+    {"usne|unhone|unhon ne|isne|inhone|उसने|उन्होंने", Role::Pronoun, 3},
+    {"uska|uski|uske|unka|unki|unke|उसका|उसकी|उसके|उनका|उनकी|उनके", Role::Pronoun, 4},
+    // ---- counts of something else: "7 baje", "3 kg", "12 months"
+    {"baje|bje|am|pm|oclock|o clock|ghante|ghanta|hours|hour|hrs|hr|minutes|minute|mins|min|kg|kilo|kgs|gram|grams|gm|"
+     "gms|litre|litres|liter|liters|ltr|ml|km|kms|months|month|mahine|mahina|saal|years|year|yrs|weeks|week|hafte|"
+     "piece|pieces|pcs|pc|plate|plates|cup|cups|glass|packet|packets|dozen|darjan|baar|times|log|people|persons|"
+     "बजे|किलो|लीटर|महीने|साल|घंटे|बार|लोग",
+     Role::Measure, 0},
 
     // ---- people and how money moved
     {"mummy|mumma|mom|mother|maa|mammi|papa|dad|father|pitaji|bhai|bhaiya|bro|brother|didi|sister|sis|behen|bahan|"
@@ -205,27 +220,37 @@ const Row kRows[] = {
     {"chai|tea|coffee|nashta|breakfast|lunch|dinner|khana|khaana|meal|meals|snacks|snack|samosa|samose|pizza|burger|"
      "biryani|maggi|momos|momo|dosa|idli|paratha|parantha|thali|restaurant|cafe|canteen|mess|tiffin|swiggy|zomato|"
      "dominos|mcdonalds|mcd|kfc|starbucks|juice|lassi|icecream|ice cream|mithai|sweets|cake|chaat|pani puri|"
-     "golgappe|vada pav|sandwich|food|uber eats|dhaba|चाय|कॉफी|नाश्ता|खाना|समोसा|समोसे|लंच|डिनर|जूस|मिठाई|पिज्जा|"
+     "golgappe|vada pav|sandwich|food|uber eats|dhaba|popcorn|cold drink|cold drinks|soft drink|drink|drinks|coke|"
+     "pepsi|sprite|thums up|soda|chips|namkeen|biscuit|biscuits|chocolate|fries|noodles|chowmein|roll|rolls|"
+     "shawarma|kachori|jalebi|poha|upma|bhature|chole bhature|rajma|pav bhaji|bhel|kulfi|shake|milkshake|"
+     "brunch|चाय|कॉफी|नाश्ता|खाना|समोसा|समोसे|लंच|डिनर|जूस|मिठाई|पिज्जा|"
      "बिरयानी|चाट|ढाबा",
      Role::Category, 0},
     {"sabzi|sabji|subzi|vegetables|veggies|fruits|fruit|phal|grocery|groceries|kirana|ration|milk|doodh|dudh|dahi|"
      "curd|paneer|eggs|egg|anda|ande|bread|atta|aata|chawal|rice|dal|daal|oil|cheeni|sugar|blinkit|zepto|bigbasket|"
-     "instamart|dmart|jiomart|सब्जी|दूध|राशन|अंडे|अंडा|फल|किराना|आटा|चावल|दाल|तेल|चीनी|दही|ब्रेड",
+     "instamart|dmart|jiomart|aloo|pyaz|pyaaz|tamatar|onion|onions|potato|potatoes|tomato|tomatoes|bhindi|gobhi|"
+     "palak|dhaniya|mirchi|adrak|lehsun|garlic|ginger|nimbu|lemon|kela|kele|banana|bananas|aam|mango|santra|"
+     "angoor|grapes|papita|tarbooz|सब्जी|दूध|राशन|अंडे|अंडा|फल|किराना|आटा|चावल|दाल|तेल|चीनी|दही|ब्रेड",
      Role::Category, 1},
     {"rapido|uber|ola|auto|rickshaw|riksha|cab|taxi|metro|bus|train|irctc|flight|toll|parking|travel|redbus|"
-     "namma yatri|bike taxi|ऑटो|मेट्रो|बस|ट्रेन|कैब|टैक्सी|रिक्शा|ओला|उबर|रैपिडो",
+     "namma yatri|bike taxi|hotel|oyo|airbnb|trip|holiday|vacation|tour|ticket|tickets|ऑटो|मेट्रो|बस|ट्रेन|कैब|टैक्सी|रिक्शा|ओला|उबर|रैपिडो",
      Role::Category, 2},
     {"petrol|diesel|cng|fuel|petrol pump|पेट्रोल|डीजल|डीज़ल", Role::Category, 3},
     {"amazon|flipkart|myntra|ajio|meesho|clothes|kapde|kapda|shirt|tshirt|t shirt|jeans|shoes|joote|jute|chappal|"
-     "shopping|mall|bag|watch|ghadi|electronics|headphones|earphones|कपड़े|कपडे|जूते|चप्पल|शॉपिंग",
+     "shopping|mall|bag|watch|ghadi|electronics|headphones|earphones|headphone|earphone|jacket|hoodie|sweater|"
+     "sweatshirt|kurta|kurti|saree|sari|dress|trousers|pant|pants|shorts|socks|belt|wallet|perfume|"
+     "sunglasses|laptop|charger|cable|phone cover|mobile cover|furniture|decor|patake|pataka|crackers|"
+     "firecrackers|toys|toy|stationery|कपड़े|कपडे|जूते|चप्पल|शॉपिंग",
      Role::Category, 4},
     {"electricity|bijli|light bill|water bill|pani bill|pani ka bill|gas|cylinder|lpg|wifi|internet|broadband|"
-     "recharge|mobile recharge|phone bill|postpaid|dth|jio|airtel|bsnl|maintenance|बिजली|रिचार्ज|गैस|सिलेंडर|"
+     "recharge|mobile recharge|phone recharge|phone bill|postpaid|dth|jio|airtel|bsnl|maintenance|maid|bai|"
+     "kaamwali|kaamwaali|kamwali|cook|dhobi|laundry|istri|istree|newspaper|akhbar|akhbaar|society|बिजली|रिचार्ज|गैस|सिलेंडर|"
      "इंटरनेट|वाईफाई",
      Role::Category, 5},
     {"rent|kiraya|kiraaya|pg|hostel|किराया|रेंट", Role::Category, 6},
     {"medicine|medicines|dawai|dawa|dava|davai|doctor|hospital|clinic|pharmacy|chemist|medical|lab test|checkup|gym|"
-     "apollo|pharmeasy|netmeds|दवाई|दवा|डॉक्टर|अस्पताल",
+     "apollo|pharmeasy|netmeds|protein|supplement|supplements|vitamins|dentist|physio|physiotherapy|yoga|"
+     "tablet|tablets|दवाई|दवा|डॉक्टर|अस्पताल",
      Role::Category, 7},
     {"movie|movies|film|cinema|netflix|prime video|hotstar|spotify|youtube premium|bookmyshow|pvr|inox|game|games|"
      "party|concert|outing|फिल्म|मूवी|सिनेमा",
