@@ -1,0 +1,99 @@
+# Hisaab
+
+Track money by typing or saying it the way you'd say it, in Hindi, English or both:
+"250 spent on rapido", "kal petrol 500 aur chai 20", "salary 50k aayi", "Rohan ko 4000 dene hain 20 ko".
+Hisaab reads the amount, the category, the day and the person, shows it before saving, and works offline.
+Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from your own entries.
+
+<p>
+  <img src="docs/screenshots/preview.png" width="200" alt="Typing 'kal petrol 500 aur chai 20' shows two entries, highlighted in the text, before saving">
+  <img src="docs/screenshots/home.png" width="200" alt="Home: spent this month, bank and cash, safe to spend, bills coming up">
+  <img src="docs/screenshots/ask.png" width="200" alt="Asking 'food pe kitna gaya is mahine' answers ₹850 from 5 entries, with the period and filter shown">
+  <img src="docs/screenshots/timeline.png" width="200" alt="Coming up: a bill and money owed, with due days">
+</p>
+
+## What it does
+
+- **One input bar.** Every key press is parsed on the phone in about 18 µs, the words it understood are
+  highlighted, and each field is a chip one tap from fixing. Nothing is saved until you press Add.
+- **Exact and explainable.** Amounts in integer paise ("dhai sau", "1.5 lakh", "50k"), typos forgiven
+  ("rapdio"), categories from your own past corrections first, then a word list. If something is missing,
+  it asks.
+- **Offline first.** Your books live in SQLite on the phone; sync merges changes from all your devices
+  field by field.
+- **Cards, bills, salary, money owed.** A timeline of what's due, "safe to spend" until month end, card
+  dues from what each card owes, one tap to mark something paid (with undo), and push reminders at 9 am.
+- **Ask your wallet.** Spent, received, average per day, top categories, compare with last month, balance,
+  what's due, who owes whom, "can I afford 30000?". Each answer shows what it understood.
+- **Insights.** Categories, day by day with the average, weekdays, last 6 months, most frequent items; every
+  chart has a table view and a tap shows the entries behind it.
+- **Siri.** "Hey Siri, Hisaab" → "chai 20" or "bank me kitna hai", through an iPhone Shortcut with a key
+  that can only add and ask.
+- **Phone number + OTP sign-in.** English and Hindi screens.
+
+<p>
+  <img src="docs/screenshots/insights.png" width="200" alt="Insights: spent, received, saved; categories as bars; day by day columns with an average line; weekdays; six months">
+  <img src="docs/screenshots/compare.png" width="200" alt="Asking 'compare with last month'">
+  <img src="docs/screenshots/insights-tooltip.png" width="200" alt="Tapping a day shows its total">
+  <img src="docs/screenshots/after-siri.png" width="200" alt="An entry and a reminder added through Siri, synced to the phone">
+</p>
+
+## How it's built
+
+| Part | What | Notes |
+|---|---|---|
+| `core/` | C++20 | Parser (tokenizer, phrase trie, BK-tree typo matching, number grammar, Chain of Responsibility recognizers), entry types with double-entry postings, question reader. Compiled to **WebAssembly** for the phone and a **shared library** for the server: the same code reads every sentence on both. |
+| `server/` | Python, FastAPI, PostgreSQL 17, Redis | OTP sign-in, sessions, the sync endpoint, a deferred trigger that checks every entry balances, reminders (web push), Siri quick add, questions. The C++ core through ctypes. |
+| `app/` | TypeScript, React 19, Vite | Installable web app. SQLite (WebAssembly) in a worker with OPFS storage, a sync engine with backoff, a service worker for offline, charts in plain SVG. |
+| `shared/` | JSON | Cases that several implementations must agree on: merge rules (Python and TypeScript), questions (C++, TypeScript and Python), sentence → entry (TypeScript and Python). |
+
+The design, the sync protocol and the security choices are in [docs/DESIGN.md](docs/DESIGN.md); the plan
+with each step's results is in [docs/PLAN.md](docs/PLAN.md).
+
+**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 163,
+app 88. The app's tests include a simulation of several phones going offline and online against the real
+server, with lost replies and repeated requests, that must end with identical books on every device.
+
+**Speed** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)): 12 µs a sentence natively, 18 µs in WebAssembly; sync
+push 570 entries/s and pull 21,500 rows/s on a laptop; questions over 5,000 entries answered in 13 ms (p50).
+
+## Run it
+
+With Docker:
+
+```sh
+HISAAB_SECRET=$(openssl rand -hex 32) docker compose up --build
+```
+
+Then open http://localhost:8000. There is no SMS provider yet, so the sign-in code is shown on screen.
+
+Without Docker (what development used): build the core, then start the server and the app.
+
+```sh
+cmake -S core -B core/build -G Ninja && cmake --build core/build && core/build/hisaab_tests
+
+cd server
+python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+HISAAB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/hisaab \
+HISAAB_SECRET=dev-only-secret .venv/bin/python -m uvicorn app.main:app --port 8000
+
+cd app && npm ci && npm run dev      # http://localhost:5173, the API is proxied to :8000
+```
+
+Tests: `core/build/hisaab_tests`; `cd server && python -m pytest` (needs PostgreSQL with a `hisaab_test`
+database and starts its own Redis, or set `HISAAB_TEST_DATABASE_URL` and `HISAAB_TEST_REDIS_URL`);
+`cd app && npx vitest run` (add `HISAAB_SIM_URL=http://127.0.0.1:8000` to run the sync simulation against a
+running server). The WebAssembly build needs Emscripten: `emcmake cmake -S core -B core/build-wasm && cmake
+--build core/build-wasm && cd app && npm run core`.
+
+## Siri
+
+In the app, Me → Set up Siri makes a key and shows the Shortcut steps: Dictate Text → Get Contents of URL
+(`POST /api/quick`, `Authorization: Bearer <key>`, JSON `{"text": …}`) → Get Dictionary Value `say` →
+Speak Text. Siri saves only complete sentences; if the amount, the name or the date is missing it asks
+instead.
+
+## Status
+
+A complete build, not deployed. Running it for real needs HTTPS hosting and an SMS provider (in India, with
+DLT registration); until then sign-in codes are shown on screen in test mode.

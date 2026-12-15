@@ -1,0 +1,486 @@
+{
+  "about": "The sync merge rule, as cases both the server (pytest) and the app (vitest) must pass. A, B, C are clock stamps with A < B < C.",
+  "stamps": {
+    "A": "0001765843200000-0000-phone",
+    "B": "0001765843200000-0001-laptop",
+    "C": "0001765843200500-0000-phone"
+  },
+  "entities": {
+    "entries": {
+      "groups": {
+        "what": [
+          "kind",
+          "category",
+          "person",
+          "from_account",
+          "to_account"
+        ],
+        "amount": [
+          "amount_paise"
+        ],
+        "date": [
+          "occurred_on"
+        ],
+        "note": [
+          "note"
+        ],
+        "said": [
+          "said"
+        ],
+        "deleted": [
+          "deleted"
+        ]
+      },
+      "defaults": {
+        "note": "",
+        "said": ""
+      }
+    },
+    "cards": {
+      "groups": {
+        "name": [
+          "name"
+        ],
+        "aliases": [
+          "aliases"
+        ],
+        "days": [
+          "bill_day",
+          "due_day"
+        ],
+        "limit": [
+          "limit_paise"
+        ],
+        "deleted": [
+          "deleted"
+        ]
+      },
+      "defaults": {
+        "aliases": []
+      }
+    },
+    "words": {
+      "groups": {
+        "word": [
+          "word"
+        ],
+        "category": [
+          "category"
+        ],
+        "deleted": [
+          "deleted"
+        ]
+      },
+      "defaults": {}
+    },
+    "plans": {
+      "groups": {
+        "what": [
+          "kind",
+          "title",
+          "category",
+          "person",
+          "card_id"
+        ],
+        "amount": [
+          "amount_paise"
+        ],
+        "due": [
+          "due_on",
+          "repeat"
+        ],
+        "done": [
+          "done_on",
+          "entry_id"
+        ],
+        "deleted": [
+          "deleted"
+        ]
+      },
+      "defaults": {
+        "title": "",
+        "repeat": "none"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a new row takes every group sent; unsent columns get their defaults",
+      "entity": "entries",
+      "current": null,
+      "values": {
+        "kind": "expense",
+        "category": "food",
+        "person": null,
+        "from_account": "bank",
+        "to_account": null,
+        "amount_paise": 2000,
+        "occurred_on": "2026-12-15"
+      },
+      "stamps": {
+        "what": "A",
+        "amount": "A",
+        "date": "A"
+      },
+      "changed": true,
+      "row": {
+        "kind": "expense",
+        "category": "food",
+        "amount_paise": 2000,
+        "occurred_on": "2026-12-15",
+        "note": "",
+        "said": "",
+        "deleted": false
+      },
+      "clock": {
+        "what": "A",
+        "amount": "A",
+        "date": "A"
+      }
+    },
+    {
+      "name": "a newer stamp wins",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "bank",
+          "to_account": null,
+          "amount_paise": 2000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "A",
+          "date": "A"
+        }
+      },
+      "values": {
+        "amount_paise": 3000
+      },
+      "stamps": {
+        "amount": "B"
+      },
+      "changed": true,
+      "row": {
+        "amount_paise": 3000,
+        "category": "food"
+      },
+      "clock": {
+        "what": "A",
+        "amount": "B",
+        "date": "A"
+      }
+    },
+    {
+      "name": "an older stamp is ignored, however late it arrives",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "bank",
+          "to_account": null,
+          "amount_paise": 3000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "C",
+          "date": "A"
+        }
+      },
+      "values": {
+        "amount_paise": 2500
+      },
+      "stamps": {
+        "amount": "B"
+      },
+      "changed": false,
+      "row": {
+        "amount_paise": 3000
+      },
+      "clock": {
+        "what": "A",
+        "amount": "C",
+        "date": "A"
+      }
+    },
+    {
+      "name": "the same change applied twice changes nothing (replays are safe)",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "bank",
+          "to_account": null,
+          "amount_paise": 3000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "B",
+          "date": "A"
+        }
+      },
+      "values": {
+        "amount_paise": 3000
+      },
+      "stamps": {
+        "amount": "B"
+      },
+      "changed": false,
+      "row": {
+        "amount_paise": 3000
+      },
+      "clock": {
+        "what": "A",
+        "amount": "B",
+        "date": "A"
+      }
+    },
+    {
+      "name": "a group is written whole: a category change alone clears the rest of 'what'",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "cash",
+          "to_account": null,
+          "amount_paise": 3000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "A",
+          "date": "A"
+        }
+      },
+      "values": {
+        "category": "travel"
+      },
+      "stamps": {
+        "what": "B"
+      },
+      "changed": true,
+      "row": {
+        "kind": null,
+        "category": "travel",
+        "from_account": null
+      },
+      "clock": {
+        "what": "B",
+        "amount": "A",
+        "date": "A"
+      }
+    },
+    {
+      "name": "two devices edit different groups: both survive",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "bank",
+          "to_account": null,
+          "amount_paise": 3000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "C",
+          "date": "A"
+        }
+      },
+      "values": {
+        "amount_paise": 9900,
+        "note": "masala chai"
+      },
+      "stamps": {
+        "amount": "B",
+        "note": "B"
+      },
+      "changed": true,
+      "row": {
+        "amount_paise": 3000,
+        "note": "masala chai"
+      },
+      "clock": {
+        "what": "A",
+        "amount": "C",
+        "date": "A",
+        "note": "B"
+      }
+    },
+    {
+      "name": "a delete is a tombstone that keeps the other fields",
+      "entity": "entries",
+      "current": {
+        "row": {
+          "kind": "expense",
+          "category": "food",
+          "person": null,
+          "from_account": "bank",
+          "to_account": null,
+          "amount_paise": 3000,
+          "occurred_on": "2026-12-15",
+          "note": "",
+          "said": "",
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "A",
+          "date": "A"
+        }
+      },
+      "values": {
+        "deleted": true
+      },
+      "stamps": {
+        "deleted": "C"
+      },
+      "changed": true,
+      "row": {
+        "deleted": true,
+        "amount_paise": 3000
+      },
+      "clock": {
+        "what": "A",
+        "amount": "A",
+        "date": "A",
+        "deleted": "C"
+      }
+    },
+    {
+      "name": "card days travel together",
+      "entity": "cards",
+      "current": {
+        "row": {
+          "name": "Nimbus",
+          "aliases": [
+            "nimbus"
+          ],
+          "bill_day": 20,
+          "due_day": 5,
+          "limit_paise": null,
+          "deleted": false
+        },
+        "clock": {
+          "name": "A",
+          "aliases": "A",
+          "days": "A",
+          "limit": "A"
+        }
+      },
+      "values": {
+        "due_day": 7
+      },
+      "stamps": {
+        "days": "B"
+      },
+      "changed": true,
+      "row": {
+        "bill_day": null,
+        "due_day": 7,
+        "aliases": [
+          "nimbus"
+        ]
+      },
+      "clock": {
+        "name": "A",
+        "aliases": "A",
+        "days": "B",
+        "limit": "A"
+      }
+    },
+    {
+      "name": "a new card with no nicknames gets an empty list",
+      "entity": "cards",
+      "current": null,
+      "values": {
+        "name": "Nimbus"
+      },
+      "stamps": {
+        "name": "A"
+      },
+      "changed": true,
+      "row": {
+        "name": "Nimbus",
+        "aliases": [],
+        "deleted": false
+      },
+      "clock": {
+        "name": "A"
+      }
+    },
+    {
+      "name": "marking a plan done is its own group: an edit of the amount elsewhere doesn't undo it",
+      "entity": "plans",
+      "current": {
+        "row": {
+          "kind": "pay",
+          "title": "Rent",
+          "category": "rent",
+          "person": null,
+          "card_id": null,
+          "amount_paise": 2500000,
+          "due_on": "2027-01-01",
+          "repeat": "monthly",
+          "done_on": null,
+          "entry_id": null,
+          "deleted": false
+        },
+        "clock": {
+          "what": "A",
+          "amount": "A",
+          "due": "A",
+          "done": "C"
+        }
+      },
+      "values": {
+        "amount_paise": 2600000,
+        "done_on": null,
+        "entry_id": null
+      },
+      "stamps": {
+        "amount": "B",
+        "done": "B"
+      },
+      "changed": true,
+      "row": {
+        "amount_paise": 2600000,
+        "repeat": "monthly"
+      },
+      "clock": {
+        "what": "A",
+        "amount": "B",
+        "due": "A",
+        "done": "C"
+      }
+    }
+  ]
+}

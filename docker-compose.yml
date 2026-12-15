@@ -1,0 +1,34 @@
+# Runs Hisaab locally: PostgreSQL, Redis and the app on http://localhost:8000.
+#   HISAAB_SECRET=$(openssl rand -hex 32) docker compose up --build
+# Sign-in codes are shown in the app (test mode): there is no SMS provider yet.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: hisaab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hisaab-local}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hisaab"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      HISAAB_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-hisaab-local}@db:5432/hisaab
+      HISAAB_REDIS_URL: redis://redis:6379/0
+      HISAAB_SECRET: ${HISAAB_SECRET:?set HISAAB_SECRET, e.g. openssl rand -hex 32}
+      HISAAB_SMS: test
+      HISAAB_SECURE_COOKIES: "0"  # "1" behind HTTPS
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+
+volumes:
+  db:

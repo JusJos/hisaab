@@ -1,0 +1,19 @@
+# builds
+core/build/
+core/build-*/
+app/dist/
+app/node_modules/
+# Python
+server/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# local settings and secrets
+.env
+.env.*
+*.local
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

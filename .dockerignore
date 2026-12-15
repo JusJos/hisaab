@@ -1,0 +1,9 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+core/build
+core/build-*
+app/dist
+.git
+docs/screenshots

@@ -1,0 +1,6 @@
+fastapi==0.115.14
+uvicorn==0.56.0
+pydantic==2.14.4
+psycopg[binary,pool]==3.3.10
+redis==8.2.0
+pywebpush==2.5.0

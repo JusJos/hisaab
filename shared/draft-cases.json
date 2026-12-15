@@ -1,0 +1,309 @@
+{
+ "about": "What the parser's output becomes before saving (app/src/lib/drafts.ts on the phone, server/app/drafts.py for Siri quick add). Both must turn the same sentence into the same entry or plan, and agree on what is still missing.",
+ "context": {
+  "today": "2026-12-15",
+  "cards": [
+   {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "Nimbus Card",
+    "aliases": [
+     "nimbus"
+    ]
+   }
+  ],
+  "people": [
+   "Rohan",
+   "Meher"
+  ],
+  "words": {}
+ },
+ "cases": [
+  {
+   "text": "250 spent on rapido",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 25000,
+     "category": "travel",
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "Rapido",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "chai 20 cash se",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 2000,
+     "category": "food",
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "Chai",
+     "from_account": "cash",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "petrol 500 nimbus card se",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 50000,
+     "category": "fuel",
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "Petrol",
+     "from_account": "card:11111111-1111-4111-8111-111111111111",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "received 50 k salary",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "income",
+     "amount_paise": 5000000,
+     "category": "salary",
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "Salary",
+     "from_account": null,
+     "to_account": "bank",
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "kal petrol 500 aur chai 20",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 50000,
+     "category": "fuel",
+     "occurred_on": "2026-12-14",
+     "person": null,
+     "note": "Petrol",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    },
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 2000,
+     "category": "food",
+     "occurred_on": "2026-12-14",
+     "person": null,
+     "note": "Chai",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "250",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 25000,
+     "category": null,
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [],
+     "missing": [
+      "category"
+     ]
+    }
+   ]
+  },
+  {
+   "text": "Rohan ko 2000 udhaar diye",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "lend",
+     "amount_paise": 200000,
+     "category": null,
+     "occurred_on": "2026-12-15",
+     "person": "Rohan",
+     "note": "",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "Meher se 500 wapas mile",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "collect",
+     "amount_paise": 50000,
+     "category": null,
+     "occurred_on": "2026-12-15",
+     "person": "Meher",
+     "note": "",
+     "from_account": null,
+     "to_account": "bank",
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "Meher ko 300 diye",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "expense",
+     "amount_paise": 30000,
+     "category": "other",
+     "occurred_on": "2026-12-15",
+     "person": "Meher",
+     "note": "",
+     "from_account": "bank",
+     "to_account": null,
+     "alternatives": [
+      "lend",
+      "repay"
+     ],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "atm se 2000 nikale",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "transfer",
+     "amount_paise": 200000,
+     "category": null,
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "",
+     "from_account": "bank",
+     "to_account": "cash",
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "nimbus card ka bill bhar diya 12000",
+   "drafts": [
+    {
+     "mode": "entry",
+     "kind": "transfer",
+     "amount_paise": 1200000,
+     "category": null,
+     "occurred_on": "2026-12-15",
+     "person": null,
+     "note": "",
+     "from_account": "bank",
+     "to_account": "card:11111111-1111-4111-8111-111111111111",
+     "alternatives": [],
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "Rohan ko 4000 dene hain 20 ko",
+   "drafts": [
+    {
+     "mode": "plan",
+     "kind": "pay",
+     "amount_paise": 400000,
+     "title": "",
+     "category": null,
+     "person": "Rohan",
+     "card_id": null,
+     "due_on": "2026-12-20",
+     "date_said": true,
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "i need to pay 4000 to friend on 20 dec",
+   "drafts": [
+    {
+     "mode": "plan",
+     "kind": "pay",
+     "amount_paise": 400000,
+     "title": "",
+     "category": null,
+     "person": "Friend",
+     "card_id": null,
+     "due_on": "2026-12-20",
+     "date_said": true,
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "x card ka 30k bill",
+   "drafts": [
+    {
+     "mode": "plan",
+     "kind": "pay",
+     "amount_paise": 3000000,
+     "title": "X card",
+     "category": null,
+     "person": null,
+     "card_id": null,
+     "due_on": "2026-12-15",
+     "date_said": false,
+     "missing": [
+      "date"
+     ]
+    }
+   ]
+  },
+  {
+   "text": "is mahine kitna kharcha hua",
+   "drafts": [
+    {
+     "mode": "question",
+     "missing": []
+    }
+   ]
+  },
+  {
+   "text": "hello",
+   "drafts": [
+    {
+     "mode": "none",
+     "missing": []
+    }
+   ]
+  }
+ ]
+}
