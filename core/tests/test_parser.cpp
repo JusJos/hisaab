@@ -210,3 +210,34 @@ TEST(parsing_is_fast) {
     std::cout << "      " << us << " us per sentence\n";
     CHECK(us < 500);
 }
+
+// Your own categories: words you give a category ("zomato" → Food › Zomato, "sutta" → Cigarettes) beat the
+// built-in words, and an income word never lands on a spend.
+TEST(your_own_categories) {
+    ParseContext c = base();
+    c.words.emplace_back("zomato", "e:zomato");
+    c.words.emplace_back("swiggy", "e:swiggy");
+    c.words.emplace_back("cigarettes", "e:cig");
+    c.words.emplace_back("sutta", "e:cig");
+    c.words.emplace_back("freelance", "i:freelance");
+    c.words.emplace_back("broken", "x:nope");  // not a category id: ignored
+    const Parser p;
+    auto r = p.parse("zomato 450", c)[0];
+    CHECK_EQ(r.category.value_or("-"), std::string("e:zomato"));
+    CHECK_EQ(r.category_source, std::string("yours"));
+    r = p.parse("swiggy pe 300 upi", c)[0];  // built in, swiggy is food; yours wins
+    CHECK_EQ(r.category.value_or("-"), std::string("e:swiggy"));
+    r = p.parse("2 sutta 40", c)[0];
+    CHECK_EQ(r.category.value_or("-"), std::string("e:cig"));
+    r = p.parse("freelance ke 20000 aaye", c)[0];
+    CHECK_EQ(r.intent, std::string("income"));
+    CHECK_EQ(r.category.value_or("-"), std::string("i:freelance"));
+    r = p.parse("broken 100", c)[0];
+    CHECK(r.category.value_or("-") != "x:nope");
+    const auto several = p.parse("zomato 450 aur cigarettes 200", c);
+    CHECK_EQ(several.size(), std::size_t{2});
+    if (several.size() == 2) {
+        CHECK_EQ(several[0].category.value_or("-"), std::string("e:zomato"));
+        CHECK_EQ(several[1].category.value_or("-"), std::string("e:cig"));
+    }
+}

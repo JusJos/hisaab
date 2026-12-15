@@ -32,6 +32,10 @@ ParseContext context(const Json& all) {
     for (const char* list : {"entries", "plans"})
         for (const Json& e : all.get(list)->items)
             if (!e.str("person").empty()) ctx.people.emplace_back(e.str("person"));
+    for (const Json& c : all.get("categories")->items) {  // your own: e:<id> (or i:<id>), with its words
+        const std::string id = std::string(c.str("kind") == "income" ? "i:" : "e:") + std::string(c.str("id"));
+        for (const Json& w : c.get("words")->items) ctx.words.emplace_back(w.s, id);
+    }
     return ctx;
 }
 
@@ -86,4 +90,17 @@ TEST(january_last_month_is_december) {
     CHECK_EQ(c.compare_to->iso(), std::string("2026-12-10"));
     const Query d = Asker{}.ask("december me kitna kharcha", ctx);  // a month not yet come this year: last year's
     CHECK_EQ(d.from.iso(), std::string("2026-12-01"));
+}
+
+TEST(questions_about_your_own_categories) {
+    ParseContext ctx;
+    ctx.today = *Date::from_ymd(2026, 12, 15);
+    ctx.words.emplace_back("zomato", "e:zomato");
+    ctx.words.emplace_back("freelance", "i:freelance");
+    const Query q = Asker{}.ask("zomato pe kitna gaya is mahine", ctx);
+    CHECK_EQ(q.kind, std::string("spent"));
+    CHECK_EQ(q.category.value_or("-"), std::string("e:zomato"));
+    const Query e = Asker{}.ask("freelance se kitna aaya", ctx);
+    CHECK_EQ(e.kind, std::string("earned"));
+    CHECK_EQ(e.category.value_or("-"), std::string("i:freelance"));
 }

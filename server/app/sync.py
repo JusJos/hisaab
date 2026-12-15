@@ -27,7 +27,7 @@ PAGE = 500
 
 class Op(BaseModel):
     op: UUID
-    entity: Literal["entries", "cards", "words", "plans"]
+    entity: Literal["entries", "cards", "words", "plans", "categories"]
     id: UUID
     values: dict[str, Any] = Field(max_length=20)
     stamps: dict[str, str] = Field(max_length=10)

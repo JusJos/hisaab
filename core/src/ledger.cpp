@@ -58,8 +58,7 @@ std::unique_ptr<Entry> Entry::from_json(const Json& j, std::string& error) {
     };
     auto category = [&](bool income) -> std::optional<std::string> {
         const std::string c(j.str("category", income ? "income_other" : "other"));
-        const int i = category_index(c);
-        if (i < 0 || kCategories[i].income != income) return std::nullopt;
+        if (category_income(c) != income) return std::nullopt;  // unknown, or income in a spending category
         return c;
     };
     const std::string person(j.str("person"));

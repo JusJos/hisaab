@@ -5,6 +5,7 @@ import { categoryIcon, categoryLabel } from '../lib/categories'
 import { parseRupees, rupeesInput } from '../lib/money'
 import { getBooks, refreshMe, setLang, signOut, store, toast, useApp, useLive, useT } from '../store'
 import { Empty, Icon, Sheet } from './kit'
+import { Categories } from './Categories'
 import { Passkeys } from './Passkeys'
 import { QuickAdd } from './QuickAdd'
 import { Reminders } from './Reminders'
@@ -130,6 +131,8 @@ export function Me() {
 
       <Reminders />
       <QuickAdd />
+
+      <Categories />
 
       <section>
         <h2 className="section-head"><span>{t('words')}</span></h2>

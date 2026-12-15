@@ -151,6 +151,28 @@ CREATE TABLE IF NOT EXISTS words (
     PRIMARY KEY (user_id, id)
 );
 
+-- Your categories: new ones ("Cigarettes"), sub-categories (Food › Zomato) and changes to the built-in ones
+-- (hide "Insurance", rename "Food"). An entry names a category by id: a built-in id ("food"), or "e:<row id>"
+-- for one of yours that spends and "i:<row id>" for one that earns, so every layer can check an entry's kind
+-- against its category without a lookup. A row that changes a built-in has builtin set and a fixed id per
+-- built-in (b0000000-0000-4000-8000-<its place in the list>, see store.builtin_row_id), so two phones editing
+-- "food" edit the same row.
+CREATE TABLE IF NOT EXISTS categories (
+    user_id     uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    id          uuid NOT NULL,
+    kind        text NOT NULL CHECK (kind IN ('expense', 'income')),
+    builtin     text,                             -- the built-in this row changes; NULL for your own
+    name        text NOT NULL DEFAULT '' CHECK (length(name) <= 40),  -- '' on a built-in: its usual name
+    icon        text NOT NULL DEFAULT '' CHECK (length(icon) <= 16),
+    parent      text,                             -- a category id: Zomato's is 'food'
+    words       text[] NOT NULL DEFAULT '{}',     -- what you call it: zomato, sutta
+    hidden      boolean NOT NULL DEFAULT false,   -- left out of lists and pickers; old entries keep it
+    deleted     boolean NOT NULL DEFAULT false,
+    clock       jsonb NOT NULL DEFAULT '{}',
+    seq         bigint NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, id)
+);
+
 -- Things to pay or receive later: bills, card dues, money owed. Shown on the timeline; reminders are sent for
 -- them. Marking one done creates the entry and records it here.
 CREATE TABLE IF NOT EXISTS plans (
@@ -175,6 +197,7 @@ CREATE INDEX IF NOT EXISTS plans_by_due ON plans (due_on) WHERE NOT deleted AND 
 CREATE INDEX IF NOT EXISTS plans_by_seq ON plans (user_id, seq);
 CREATE INDEX IF NOT EXISTS cards_by_seq ON cards (user_id, seq);
 CREATE INDEX IF NOT EXISTS words_by_seq ON words (user_id, seq);
+CREATE INDEX IF NOT EXISTS categories_by_seq ON categories (user_id, seq);
 
 -- Web push: where to reach each signed-in device, the server's VAPID key pair, and which reminders were sent
 -- (the primary key makes a reminder go out once per item per day, however many workers run the scheduler).

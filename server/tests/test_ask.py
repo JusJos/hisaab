@@ -24,6 +24,9 @@ def op(entity, row_id, values, groups):
 def load_books(user) -> None:
     ops = [op("cards", c["id"], {k: c[k] for k in ("name", "aliases", "bill_day", "due_day", "limit_paise")},
               ["name", "aliases", "days", "limit"]) for c in SHARED["cards"]]
+    for c in SHARED["categories"]:
+        ops.append(op("categories", c["id"], {"builtin": None, "icon": "", "hidden": False, **{k: v for k, v in c.items() if k != "id"}},
+                      ["what", "name", "icon", "parent", "words", "hidden"]))
     for e in SHARED["entries"]:
         values = {"category": None, "person": None, "from_account": None, "to_account": None, "note": "", "said": "", **e}
         ops.append(op("entries", str(uuid.uuid4()), values, ["what", "amount", "date", "note", "said"]))

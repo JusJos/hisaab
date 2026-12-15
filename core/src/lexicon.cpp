@@ -263,6 +263,15 @@ int category_index(std::string_view id) {
     return -1;
 }
 
+std::optional<bool> category_income(std::string_view id) {
+    if (const int i = category_index(id); i >= 0) return kCategories[i].income;
+    if (id.size() < 3 || id.size() > 66 || id[1] != ':' || (id[0] != 'e' && id[0] != 'i')) return std::nullopt;
+    for (const char c : id.substr(2))
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+            return std::nullopt;
+    return id[0] == 'i';
+}
+
 const Lexicon& Lexicon::builtin() {
     static const Lexicon lex;  // built once, thread-safe (C++11 static initialisation)
     return lex;

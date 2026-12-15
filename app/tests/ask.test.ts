@@ -12,6 +12,7 @@ beforeAll(async () => {
   books = await memoryBooks()
   await books.start('u1', 'd1')
   for (const c of shared.cards) await books.write('cards', c.id, { name: c.name, aliases: c.aliases, bill_day: c.bill_day, due_day: c.due_day, limit_paise: c.limit_paise })
+  for (const { id, ...c } of shared.categories) await books.write('categories', id, { builtin: null, icon: '', hidden: false, ...c })
   for (const e of shared.entries) {
     await books.create('entries', { category: null, person: null, from_account: null, to_account: null, note: '', said: '', ...e })
   }

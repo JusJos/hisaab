@@ -6,7 +6,7 @@ import type { Span } from '../core/hisaab'
 import type { Card } from '../data/books'
 import { InvalidEntry } from '../data/books'
 import { accountName } from '../lib/accounts'
-import { categoryIcon, categoryLabel } from '../lib/categories'
+import { categoryIcon, categoryLabel, releaseWords } from '../lib/categories'
 import { dayLabel, today } from '../lib/dates'
 import { entryValues, missing, planValues, toDraft, withKind, type Draft, type EntryDraft, type EntryKind, type PlanDraft } from '../lib/drafts'
 import type { Key } from '../lib/i18n'
@@ -58,7 +58,9 @@ export function Composer() {
       return
     }
     const parsed = getBooks().core.parse(value, { ...ctx, today: today() })
-    setDrafts(parsed.map((p) => toDraft(p, value)))
+    const cats = getBooks().cats
+    setDrafts(parsed.map((p) => toDraft(p, value)).map((d) =>  // you hid that category: you pick instead
+      (d.mode === 'entry' || d.mode === 'plan') && d.category && cats.hidden(d.category) ? { ...d, category: null } : d))
     setSpans(parsed.flatMap((p) => p.spans))
   }
 
@@ -111,6 +113,7 @@ export function Composer() {
     const existing = (await books.words()).find((w) => w.word === word)
     if (existing) await books.write('words', existing.id, { category })
     else await books.create('words', { word, category, deleted: false })
+    await releaseWords(books, [word], category) // no longer one of another category's words
     toast(t('learned', { word, category: categoryLabel(category, lang) }))
   }
 

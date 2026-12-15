@@ -19,6 +19,8 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 - **Exact and explainable.** Amounts in integer paise ("dhai sau", "1.5 lakh", "50k"), typos forgiven
   ("rapdio"), categories from your own past corrections first, then a word list. If something is missing,
   it asks.
+- **Your own categories.** Make Cigarettes, put Zomato and Swiggy under Food, give each its words (sutta,
+  instamart), rename or hide the built-in ones. Food's totals count everything under it, and a tap opens the split.
 - **Offline first.** Your books live in SQLite on the phone; sync merges changes from all your devices
   field by field.
 - **Cards, bills, salary, money owed.** A timeline of what's due, "safe to spend" until month end, card

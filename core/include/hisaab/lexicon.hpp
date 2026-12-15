@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -58,6 +59,10 @@ inline constexpr CategoryInfo kCategories[] = {
     {"income_other", true},
 };
 int category_index(std::string_view id);  // -1 if unknown
+// Is this a category, and is it for income? Built-in ids ("food") or the user's own, which carry their kind in a
+// prefix so every layer can check it without a lookup: "e:<key>" for spending, "i:<key>" for income (key: 1-64
+// of A-Z a-z 0-9 - _). nullopt: not a category.
+std::optional<bool> category_income(std::string_view id);
 
 struct LexValue {
     Role role;

@@ -17,6 +17,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date
+import re
 from typing import Any
 from uuid import UUID
 
@@ -28,6 +29,27 @@ from .core import Core
 from .errors import BadRequest, NotFound
 
 N = (str, type(None))
+BUILTIN_INCOME = {"food": False, "groceries": False, "travel": False, "fuel": False, "shopping": False,
+                  "bills": False, "rent": False, "health": False, "entertainment": False, "education": False,
+                  "personal_care": False, "gifts": False, "emi": False, "insurance": False, "investment": False,
+                  "other": False, "salary": True, "refund": True, "cashback": True, "interest": True,
+                  "income_other": True}  # the C++ core's kCategories
+def builtin_row_id(builtin: str) -> str:
+    """The one row that changes a built-in (app/src/lib/categories.ts has the same): its place in the list."""
+    return f"b0000000-0000-4000-8000-{list(BUILTIN_INCOME).index(builtin) + 1:012d}"
+
+
+_OWN = re.compile(r"[ei]:[A-Za-z0-9_-]{1,64}")
+
+
+def category_income(cid: Any) -> bool | None:
+    """Is this a category id, and does it earn? The core's rule (lexicon.cpp): a built-in id, or \"e:<key>\" /
+    \"i:<key>\" for the user's own. None: not a category."""
+    if not isinstance(cid, str):
+        return None
+    if cid in BUILTIN_INCOME:
+        return BUILTIN_INCOME[cid]
+    return cid[0] == "i" if _OWN.fullmatch(cid) else None
 
 EXPENSE_FROM = {"expense", "lend", "repay"}  # kinds where money leaves one of your accounts
 INCOME_TO = {"income", "borrow", "collect"}
@@ -162,14 +184,50 @@ class Words(Entity):
 
     types = {"word": (str,), "category": (str,), "deleted": (bool,)}
 
-    def __init__(self, categories: set[str]):
-        self.categories = categories
-
     def validate(self, row: dict[str, Any]) -> None:
         if not isinstance(row.get("word"), str) or not 1 <= len(row["word"].strip()) <= 60:
             raise BadRequest("A word is 1-60 letters", code="bad_word")
-        if row.get("category") not in self.categories:
+        if category_income(row.get("category")) is None:
             raise BadRequest("Unknown category", code="bad_word")
+
+
+class Categories(Entity):
+    """Your categories (see schema.sql). Two levels: a top category (built-in or yours) and its sub-categories."""
+    table = "categories"
+    groups = {"what": ("kind", "builtin"), "name": ("name",), "icon": ("icon",), "parent": ("parent",),
+              "words": ("words",), "hidden": ("hidden",), "deleted": ("deleted",)}
+    defaults = {"name": "", "icon": "", "words": [], "hidden": False}
+    types = {"kind": (str,), "builtin": N, "name": (str,), "icon": (str,), "parent": N, "words": (list,),
+             "hidden": (bool,), "deleted": (bool,)}
+
+    @staticmethod
+    def category_id(row: dict[str, Any]) -> str:
+        """What entries call it: the built-in's id, or e:/i: and the row id."""
+        return row["builtin"] or f"{'i' if row['kind'] == 'income' else 'e'}:{row['id']}"
+
+    def validate(self, row: dict[str, Any]) -> None:
+        kind, builtin = row.get("kind"), row.get("builtin")
+        if kind not in ("expense", "income"):
+            raise BadRequest("A category spends or earns", code="bad_category")
+        if builtin is not None and BUILTIN_INCOME.get(builtin) != (kind == "income"):
+            raise BadRequest("Unknown built-in category", code="bad_category")
+        if builtin is not None and str(row["id"]) != builtin_row_id(builtin):
+            raise BadRequest("A built-in category has one row, with its own id", code="bad_category")
+        name = row.get("name") or ""
+        if len(name) > 40 or (builtin is None and not name.strip()):
+            raise BadRequest("A category needs a name (up to 40 letters)", code="bad_category")
+        if len(row.get("icon") or "") > 16:
+            raise BadRequest("One emoji is enough", code="bad_category")
+        parent = row.get("parent")
+        if parent is not None:
+            if builtin is not None:
+                raise BadRequest("A built-in category stays at the top", code="bad_category")
+            if category_income(parent) != (kind == "income") or parent == self.category_id(row):
+                raise BadRequest("A sub-category goes under a category of the same kind", code="bad_category")
+        words = row.get("words") or []
+        if not isinstance(words, list) or len(words) > 30 or any(
+                not isinstance(w, str) or not 1 <= len(w.strip()) <= 40 for w in words):
+            raise BadRequest("Up to 30 words, each up to 40 letters", code="bad_category")
 
 
 def merge(entity: Entity, current: dict[str, Any] | None, values: dict[str, Any],
@@ -226,9 +284,6 @@ class Plans(Entity):
     types = {"kind": (str,), "title": (str,), "category": N, "person": N, "card_id": N, "amount_paise": (int, type(None)),
              "due_on": (str, date), "repeat": (str,), "done_on": (str, date, type(None)), "entry_id": N, "deleted": (bool,)}
 
-    def __init__(self, categories: set[str]):
-        self.categories = categories
-
     def validate(self, row: dict[str, Any]) -> None:
         if row.get("kind") not in ("pay", "receive"):
             raise BadRequest("A plan is something to pay or to receive", code="bad_plan")
@@ -241,7 +296,7 @@ class Plans(Entity):
             raise BadRequest("The amount must be positive", code="bad_plan")
         if len(row.get("title") or "") > 80 or len(row.get("person") or "") > 60:
             raise BadRequest("Too long", code="too_long")
-        if row.get("category") is not None and row["category"] not in self.categories:
+        if row.get("category") is not None and category_income(row["category"]) is None:
             raise BadRequest("Unknown category", code="bad_plan")
         if not _uuid_or_none(row.get("card_id")) or not _uuid_or_none(row.get("entry_id")):
             raise BadRequest("Bad id", code="bad_plan")

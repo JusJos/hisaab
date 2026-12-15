@@ -9,8 +9,8 @@ Money apps lose trust the first time they guess wrong. So nothing important is g
 
 - **Amounts are read exactly** and kept as integer paise everywhere (C++ `Money`, `BIGINT` in PostgreSQL,
   integers in SQLite and TypeScript). There is no floating-point rupee anywhere.
-- **Categories are explainable**: your own past corrections first, then a word list, then a spelling match,
-  then ask. Each preview chip says which.
+- **Categories are explainable**: your own words first (your categories' words, then past corrections), then a
+  word list, then a spelling match, then ask. Each preview chip says which.
 - **Everything is shown before it is saved** (on the phone), and Siri, which can't show a preview, saves only
   complete sentences and says back exactly what it saved.
 - **Answers are computed, not generated**: a question becomes a query object, and the numbers come from SQL
@@ -42,9 +42,16 @@ listed in `missing`, never filled in.
 **Entries.** An entry kind (expense, income, transfer, lend, borrow, repay, collect) is a class that knows its
 postings. The factory is the single definition of a valid entry: the server calls it on every write.
 
+**Your categories.** The built-in ones have fixed ids ("food"); yours are `e:<row id>` (spending) or
+`i:<row id>` (income), so every layer (C++, server, phone) can check an entry's kind against its category
+without a lookup. Two levels: Food › Zomato, Swiggy. A question or an insight about Food counts everything
+under it, and "top categories" rolls Zomato up into Food. A built-in is renamed or hidden through one row with
+a fixed id, so two phones change the same row. A word belongs to one category: giving it to another takes it
+away from the first. Deleted categories keep their names for old entries.
+
 **Questions.** "food pe kitna gaya is mahine" → `{kind: spent, category: food, from: 2026-12-01, to: 2026-12-15}`
 (the Interpreter pattern). Ten kinds: spent, received, average, top, compare, balance, due, owed, afford,
-list. The phone runs the query over SQLite, the server over PostgreSQL; 27 shared questions
+list. The phone runs the query over SQLite, the server over PostgreSQL; 29 shared questions
 (`shared/ask-cases.json`) must give the same query in C++ and the same numbers on both sides.
 
 ## Double-entry bookkeeping

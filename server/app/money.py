@@ -13,7 +13,7 @@ from . import ask as answers
 from .clock import HybridClock
 from .core import Core
 from .errors import BadRequest, Conflict, NotFound
-from .store import EXPENSE_FROM, INCOME_TO, Cards, Entries, Entity, Plans, Store, Words
+from .store import EXPENSE_FROM, INCOME_TO, Cards, Categories, Entries, Entity, Plans, Store, Words
 
 CATEGORIES = {
     "expense": ["food", "groceries", "travel", "fuel", "shopping", "bills", "rent", "health", "entertainment",
@@ -55,10 +55,9 @@ class Ledger:
     def __init__(self, conn: psycopg.Connection, core: Core, clock: HybridClock):
         self.conn, self.core, self.clock = conn, core, clock
         self.entries, self.cards = Entries(core), Cards()
-        everything = set(CATEGORIES["expense"] + CATEGORIES["income"])
-        self.words, self.plans = Words(everything), Plans(everything)
+        self.words, self.plans, self.categories = Words(), Plans(), Categories()
         self.entities: dict[str, Entity] = {"entries": self.entries, "cards": self.cards, "words": self.words,
-                                            "plans": self.plans}
+                                            "plans": self.plans, "categories": self.categories}
         self.store = Store(conn, self.entities)
 
     def _stamps(self, entity: Entity, values: dict[str, Any]) -> dict[str, str]:
@@ -157,10 +156,15 @@ class Ledger:
                GROUP BY person ORDER BY max(occurred_on) DESC LIMIT 100""", (user_id,)).fetchall()
         words = self.conn.execute("SELECT word, category FROM words WHERE user_id = %s AND NOT deleted",
                                   (user_id,)).fetchall()
+        known = {w["word"]: w["category"] for w in words}
+        for c in self.conn.execute("SELECT id, kind, builtin, words FROM categories WHERE user_id = %s AND NOT deleted "
+                                   "AND NOT hidden", (user_id,)).fetchall():
+            for w in c["words"]:  # a word you gave a category beats one learned from a correction
+                known[w] = Categories.category_id(c)
         return {"today": user_today(self.conn, user_id).isoformat(),
                 "cards": [{"id": str(c["id"]), "name": c["name"], "aliases": c["aliases"]} for c in cards],
                 "people": [p["person"] for p in people],
-                "words": {w["word"]: w["category"] for w in words}}
+                "words": known}
 
     def parse(self, user_id: UUID, text: str) -> list[dict[str, Any]]:
         return self.core.parse(text, self.parse_context(user_id))
@@ -172,7 +176,8 @@ class Ledger:
         result = answers.run(self.conn, self.core, user_id, query, date.fromisoformat(context["today"]))
         if lang is None:
             lang = self.conn.execute("SELECT lang FROM users WHERE id = %s", (user_id,)).fetchone()["lang"]
-        return {"query": query, "result": result, "say": answers.say(query, result, lang)}
+        names = answers.category_names(self.conn, user_id)
+        return {"query": query, "result": result, "say": answers.say(query, result, lang, names)}
 
     # ---- cards and words
 

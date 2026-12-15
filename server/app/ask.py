@@ -11,6 +11,7 @@ from uuid import UUID
 import psycopg
 
 from .core import Core
+from .store import Categories
 from .reminders import next_day_of_month
 
 
@@ -32,7 +33,64 @@ def _account_where(q: dict[str, Any], params: list[Any]) -> str:
     return " AND (e.from_account = 'bank' OR e.from_account LIKE 'bank:%%')"
 
 
-def _flow(conn: psycopg.Connection, user_id: UUID, q: dict[str, Any], start: str, end: str, side: str) -> dict:
+CATEGORY = {  # the built-in names, English and Hindi
+    "food": ("Food", "खाना"), "groceries": ("Groceries", "राशन"), "travel": ("Travel", "सफ़र"), "fuel": ("Fuel", "पेट्रोल"),
+    "shopping": ("Shopping", "ख़रीदारी"), "bills": ("Bills", "बिल"), "rent": ("Rent", "किराया"), "health": ("Health", "सेहत"),
+    "entertainment": ("Fun", "मनोरंजन"), "education": ("Education", "पढ़ाई"), "personal_care": ("Personal care", "देखभाल"),
+    "gifts": ("Gifts", "तोहफ़े"), "emi": ("EMI", "EMI"), "insurance": ("Insurance", "बीमा"), "investment": ("Investment", "निवेश"),
+    "other": ("Other", "अन्य"), "salary": ("Salary", "तनख़्वाह"), "refund": ("Refund", "रिफ़ंड"), "cashback": ("Cashback", "कैशबैक"),
+    "interest": ("Interest", "ब्याज"), "income_other": ("Other income", "अन्य आमदनी"),
+}
+
+def category_names(conn: psycopg.Connection, user_id: UUID) -> dict[str, tuple[str, str]]:
+    """What to call each category: the built-in names, then your own (and your renames of built-ins)."""
+    names = dict(CATEGORY)
+    for r in conn.execute("SELECT id, kind, builtin, name FROM categories WHERE user_id = %s AND name <> ''",
+                          (user_id,)).fetchall():
+        names[Categories.category_id(r)] = (r["name"], r["name"])
+    return names
+
+
+def hidden_categories(conn: psycopg.Connection, user_id: UUID) -> set[str]:
+    """Categories you hid, and the ones under them: the parser's pick of one is dropped."""
+    rows = conn.execute("SELECT id, kind, builtin, parent, hidden FROM categories WHERE user_id = %s AND NOT deleted",
+                        (user_id,)).fetchall()
+    hidden = {Categories.category_id(r) for r in rows if r["hidden"]}
+    return hidden | {Categories.category_id(r) for r in rows if r["parent"] in hidden}
+
+
+def category_tree(conn: psycopg.Connection, user_id: UUID) -> dict[str, str]:
+    """Each of your sub-categories → its parent (deleted ones too: their old entries still roll up)."""
+    rows = conn.execute("SELECT id, kind, builtin, parent FROM categories WHERE user_id = %s AND parent IS NOT NULL",
+                        (user_id,)).fetchall()
+    return {Categories.category_id(r): r["parent"] for r in rows}
+
+
+def family(category: str, tree: dict[str, str]) -> list[str]:
+    """A category and everything under it: Food is food, Zomato and Swiggy."""
+    out, todo = [category], [category]
+    while todo:
+        parent = todo.pop()
+        for child, p in tree.items():
+            if p == parent and child not in out:
+                out.append(child)
+                todo.append(child)
+    return sorted(out)
+
+
+def roll_up(top: list[list[Any]], tree: dict[str, str]) -> list[list[Any]]:
+    """Totals per top category: Zomato's money counts under Food."""
+    sums: dict[str, int] = {}
+    for category, paise in top:
+        root, hops = category, 0
+        while root in tree and hops < 4:
+            root, hops = tree[root], hops + 1
+        sums[root] = sums.get(root, 0) + paise
+    return [[c, p] for c, p in sorted(sums.items(), key=lambda cp: (-cp[1], cp[0]))]
+
+
+def _flow(conn: psycopg.Connection, user_id: UUID, q: dict[str, Any], start: str, end: str, side: str,
+          tree: dict[str, str]) -> dict:
     """Money out (or in) over the days, with the query's filters."""
     if q.get("person"):
         kinds = ("expense", "lend", "repay") if side == "expense" else ("income", "borrow", "collect")
@@ -45,8 +103,8 @@ def _flow(conn: psycopg.Connection, user_id: UUID, q: dict[str, Any], start: str
     params: list[Any] = [user_id, f"{side}:%", start, end]
     where = ""
     if q.get("category"):
-        where += " AND e.category = %s"
-        params.append(q["category"])
+        where += " AND e.category = ANY(%s)"
+        params.append(family(q["category"], tree))
     where += _account_where(q, params)
     sign = "p.paise" if side == "expense" else "-p.paise"
     rows = conn.execute(
@@ -101,20 +159,22 @@ def safe_to_spend(balances: dict[str, int], items: list[dict[str, Any]], today: 
 
 def run(conn: psycopg.Connection, core: Core, user_id: UUID, q: dict[str, Any], today: date) -> dict[str, Any]:
     kind = q["kind"]
+    tree = category_tree(conn, user_id)
     if kind in ("spent", "list"):
-        return {"kind": kind, **_flow(conn, user_id, q, q["from"], q["to"], "expense")}
+        return {"kind": kind, **_flow(conn, user_id, q, q["from"], q["to"], "expense", tree)}
     if kind == "earned":
-        return {"kind": kind, **_flow(conn, user_id, q, q["from"], q["to"], "income")}
+        return {"kind": kind, **_flow(conn, user_id, q, q["from"], q["to"], "income", tree)}
     if kind == "average":
-        f = _flow(conn, user_id, q, q["from"], q["to"], "expense")
+        f = _flow(conn, user_id, q, q["from"], q["to"], "expense", tree)
         days = (date.fromisoformat(q["to"]) - date.fromisoformat(q["from"])).days + 1
         return {"kind": kind, "paise": f["paise"], "per_day": round(f["paise"] / days), "days": days}
     if kind == "top":
-        f = _flow(conn, user_id, q, q["from"], q["to"], "expense")
-        return {"kind": kind, "top": f["top"], "paise": f["paise"]}
+        f = _flow(conn, user_id, q, q["from"], q["to"], "expense", tree)
+        top = f["top"] if q.get("category") else roll_up(f["top"], tree)  # within Food: Zomato vs Swiggy
+        return {"kind": kind, "top": top, "paise": f["paise"]}
     if kind == "compare":
-        now = _flow(conn, user_id, q, q["from"], q["to"], "expense")
-        before = _flow(conn, user_id, q, q["compare_from"], q["compare_to"], "expense")
+        now = _flow(conn, user_id, q, q["from"], q["to"], "expense", tree)
+        before = _flow(conn, user_id, q, q["compare_from"], q["compare_to"], "expense", tree)
         return {"kind": kind, "paise": now["paise"], "previous_paise": before["paise"]}
 
     balances = _balances(conn, user_id)
@@ -157,7 +217,7 @@ def run(conn: psycopg.Connection, core: Core, user_id: UUID, q: dict[str, Any], 
     raise ValueError(f"unknown question kind {kind}")
 
 
-def say(q: dict[str, Any], r: dict[str, Any], lang: str = "en") -> str:
+def say(q: dict[str, Any], r: dict[str, Any], lang: str = "en", names: dict[str, tuple[str, str]] | None = None) -> str:
     """One short sentence for Siri to speak. The numbers are the result's; only the wording is chosen here."""
     def rs(paise: int) -> str:
         whole, part = divmod(abs(paise), 100)
@@ -176,7 +236,8 @@ def say(q: dict[str, Any], r: dict[str, Any], lang: str = "en") -> str:
         if not r["top"]:
             return "कुछ ख़र्च नहीं" if hi else "Nothing spent"
         cat, paise = r["top"][0]
-        return f"सबसे ज़्यादा {cat}: {rs(paise)}" if hi else f"Most on {cat.replace('_', ' ')}: {rs(paise)}"
+        name = (names or CATEGORY).get(cat, (cat.replace('_', ' '), cat))[hi]
+        return f"सबसे ज़्यादा {name}: {rs(paise)}" if hi else f"Most on {name}: {rs(paise)}"
     if k == "compare":
         diff = r["paise"] - r["previous_paise"]
         if hi:

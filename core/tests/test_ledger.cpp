@@ -111,6 +111,21 @@ TEST(bad_entries_are_refused_with_a_reason) {
     CHECK(!why.empty());
 }
 
+TEST(your_own_categories_carry_their_kind) {
+    std::string why;
+    auto ok = [&](const char* json) {
+        auto j = parse_json(json);
+        return j && Entry::from_json(*j, why);
+    };
+    CHECK(ok(R"({"kind":"expense","amount_paise":45000,"date":"2026-12-15","category":"e:zomato"})"));
+    CHECK(ok(R"({"kind":"income","amount_paise":100,"date":"2026-12-15","category":"i:freelance-2"})"));
+    CHECK(!ok(R"({"kind":"income","amount_paise":100,"date":"2026-12-15","category":"e:zomato"})"));   // a spend category
+    CHECK(!ok(R"({"kind":"expense","amount_paise":100,"date":"2026-12-15","category":"i:freelance"})"));
+    CHECK(!ok(R"({"kind":"expense","amount_paise":100,"date":"2026-12-15","category":"e:"})"));        // no key
+    CHECK(!ok(R"({"kind":"expense","amount_paise":100,"date":"2026-12-15","category":"e:a b"})"));     // bad letters
+    CHECK(!ok(R"({"kind":"expense","amount_paise":100,"date":"2026-12-15","category":"q:zomato"})"));
+}
+
 TEST(json_round_trips_and_rejects_junk) {
     auto j = parse_json(R"({"a":[1,-2,{"b":"x\"y\u0939"}],"t":true,"f":false,"n":null})");
     CHECK(j.has_value());

@@ -2,6 +2,7 @@
  * transaction. The sync engine later sends the outbox to the server and merges what comes back, with the same
  * per-group rule the server uses (lib/merge.ts), so phone and server converge to the same rows. */
 import { CoreError, type Core, type ParseContext } from '../core/hisaab'
+import { CategoryBook, family, type CategoryRow } from '../lib/categories'
 import { Hlc } from '../lib/hlc'
 import { ENTITIES, columns, groupOf, merge, type Clock, type EntityName, type Row } from '../lib/merge'
 import { today } from '../lib/dates'
@@ -9,7 +10,7 @@ import { uuid } from '../lib/ids'
 import type { Param, SqlDb, Stmt } from './sql'
 import { SCHEMA, SCHEMA_VERSION } from './schema'
 
-const JSON_COLS: Partial<Record<EntityName, string[]>> = { cards: ['aliases'] }
+const JSON_COLS: Partial<Record<EntityName, string[]>> = { cards: ['aliases'], categories: ['words'] }
 
 export interface Op { op: string; entity: EntityName; id: string; values: Record<string, unknown>; stamps: Clock }
 export type RemoteRow = Record<string, unknown> & { id: string; clock: Clock; created_at?: string }
@@ -42,6 +43,7 @@ function fromSql(entity: EntityName, r: Record<string, unknown>): State {
   const row = { ...r } as Row
   for (const c of JSON_COLS[entity] ?? []) row[c] = JSON.parse((r[c] as string) || '[]')
   row.deleted = Boolean(r.deleted)
+  if (entity === 'categories') row.hidden = Boolean(r.hidden)
   const clock = JSON.parse((r.clock as string) || '{}') as Clock
   delete row.clock
   return { row, clock }
@@ -54,6 +56,8 @@ export function nodeOf(deviceId: string): string {
 
 export class Books {
   version = 0
+  /** Your categories, re-read before the screens hear of any change. */
+  cats = new CategoryBook()
   private readonly listeners = new Set<() => void>()
 
   private constructor(readonly db: SqlDb, readonly core: Core, private clock: Hlc, private metaCache: Record<string, string>,
@@ -65,7 +69,9 @@ export class Books {
     if (user_version < SCHEMA_VERSION) await db.batch([{ sql: SCHEMA }, { sql: `PRAGMA user_version = ${SCHEMA_VERSION}` }])
     const rows = await db.query<{ key: string; value: string }>('SELECT key, value FROM meta')
     const meta = Object.fromEntries(rows.map((r) => [r.key, r.value]))
-    return new Books(db, core, new Hlc(meta.device_id ? nodeOf(meta.device_id) : 'local', now, meta.clock), meta, now)
+    const books = new Books(db, core, new Hlc(meta.device_id ? nodeOf(meta.device_id) : 'local', now, meta.clock), meta, now)
+    await books.loadCategories()
+    return books
   }
 
   // ---- change notification: screens re-read when the books change
@@ -75,7 +81,8 @@ export class Books {
     return () => this.listeners.delete(fn)
   }
 
-  private changed(): void {
+  private async changed(): Promise<void> {
+    await this.loadCategories()
     this.version++
     for (const fn of this.listeners) fn()
   }
@@ -100,17 +107,17 @@ export class Books {
     stmts.push(this.metaStmt('user_id', userId), this.metaStmt('device_id', deviceId))
     if (!same) stmts.push(this.metaStmt('cursor', '0'))
     await this.db.batch(stmts)
-    this.changed()
+    await this.changed()
   }
 
   async wipe(): Promise<void> {
     await this.db.batch(this.wipeStmts())
     this.metaCache = {}
-    this.changed()
+    await this.changed()
   }
 
   private wipeStmts(): Stmt[] {
-    return ['postings', 'entries', 'cards', 'words', 'plans', 'outbox', 'meta'].map((t) => ({ sql: `DELETE FROM ${t}` }))
+    return ['postings', 'entries', 'cards', 'words', 'plans', 'categories', 'outbox', 'meta'].map((t) => ({ sql: `DELETE FROM ${t}` }))
   }
 
   // ---- writes
@@ -137,7 +144,7 @@ export class Books {
     })
     stmts.push(this.metaStmt('clock', this.clock.last))
     await this.db.batch(stmts)
-    this.changed()
+    await this.changed()
     return row
   }
 
@@ -235,7 +242,7 @@ export class Books {
     }
     stmts.push(this.metaStmt('cursor', String(reply.cursor)), this.metaStmt('clock', this.clock.last))
     await this.db.batch(stmts)
-    this.changed()
+    await this.changed()
   }
 
   private async remoteStmts(entity: EntityName, r: RemoteRow, overlay: Map<string, State | null>): Promise<Stmt[]> {
@@ -276,12 +283,17 @@ export class Books {
 
   // ---- reads
 
+  /** category: that category and everything under it (Food: Zomato and Swiggy too). */
   async entries(opts: { limit?: number; from?: string; to?: string; category?: string; account?: string; person?: string } = {}): Promise<Entry[]> {
     const where = ['deleted = 0']
     const params: Param[] = []
     if (opts.from) where.push('occurred_on >= ?'), params.push(opts.from)
     if (opts.to) where.push('occurred_on <= ?'), params.push(opts.to)
-    if (opts.category) where.push('category = ?'), params.push(opts.category)
+    if (opts.category) {
+      const all = family(opts.category, this.cats.tree())
+      where.push(`category IN (${all.map(() => '?').join(', ')})`)
+      params.push(...all)
+    }
     if (opts.person) where.push('lower(person) = lower(?)'), params.push(opts.person)
     if (opts.account) where.push('id IN (SELECT entry_id FROM postings WHERE account = ?)'), params.push(opts.account)
     params.push(opts.limit ?? 100)
@@ -319,6 +331,16 @@ export class Books {
     return this.db.query<Word>('SELECT id, word, category FROM words WHERE deleted = 0 ORDER BY word')
   }
 
+  /** Every category row, deleted ones too (old entries keep their names). */
+  async categories(): Promise<CategoryRow[]> {
+    const rows = await this.db.query<Record<string, unknown>>('SELECT * FROM categories')
+    return rows.map((r) => fromSql('categories', r).row as unknown as CategoryRow)
+  }
+
+  async loadCategories(): Promise<void> {
+    this.cats = new CategoryBook(await this.categories())
+  }
+
   async plans(opts: { open?: boolean } = {}): Promise<Plan[]> {
     return this.db.query<Plan>(
       `SELECT * FROM plans WHERE deleted = 0 ${opts.open ? 'AND done_on IS NULL' : ''} ORDER BY due_on, title`)
@@ -332,14 +354,15 @@ export class Books {
     return rows.map((r) => r.person)
   }
 
-  /** What the parser should know about this person: their cards, the people they mention, the words they taught. */
+  /** What the parser should know about this person: their cards, the people they mention, the words they taught
+   * and the words of their categories (those win: you gave them on purpose). */
   async parseContext(): Promise<ParseContext> {
     const [cards, people, words] = await Promise.all([this.cards(), this.people(), this.words()])
     return {
       today: today(),
       cards: cards.map((c) => ({ id: c.id, name: c.name, aliases: c.aliases })),
       people,
-      words: Object.fromEntries(words.map((w) => [w.word, w.category])),
+      words: { ...Object.fromEntries(words.map((w) => [w.word, w.category])), ...this.cats.words() },
     }
   }
 }

@@ -5,12 +5,11 @@ import pytest
 
 from app.config import ROOT
 from app.core import Core
-from app.money import CATEGORIES
-from app.store import Cards, Entries, Plans, Words, merge
+from app.store import Cards, Categories, Entries, Plans, Words, merge
 
 SHARED = json.loads((ROOT / "shared" / "merge-cases.json").read_text(encoding="utf-8"))
-ENTITIES = {"entries": Entries(core=None), "cards": Cards(), "words": Words(set(CATEGORIES["expense"])),
-            "plans": Plans(set(CATEGORIES["expense"]))}
+ENTITIES = {"entries": Entries(core=None), "cards": Cards(), "words": Words(), "plans": Plans(),
+            "categories": Categories()}
 
 
 @pytest.mark.parametrize("name", list(SHARED["entities"]))

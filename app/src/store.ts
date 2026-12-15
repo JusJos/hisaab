@@ -5,6 +5,7 @@ import { api, ApiError, type Me } from './api'
 import { core } from './core/hisaab'
 import { Books } from './data/books'
 import { WorkerDb } from './data/workerDb'
+import { setCategoryBook } from './lib/categories'
 import { translate, type Key, type Lang } from './lib/i18n'
 import { SyncEngine, type SyncState } from './sync/engine'
 
@@ -107,7 +108,10 @@ function startSync(): void {
 export async function boot(): Promise<void> {
   try {
     const [db, c] = await Promise.all([WorkerDb.open(), core()])
-    books = await Books.open(db, c)
+    const opened = await Books.open(db, c)
+    books = opened
+    setCategoryBook(opened.cats)  // first, so every screen sees the new names when it re-reads
+    opened.subscribe(() => setCategoryBook(opened.cats))
     store.set({ persistent: db.persistent })
     const cached = books.meta('me')
     if (books.meta('user_id') && cached) {

@@ -2,7 +2,7 @@
  * phone-made id, deleted tombstone, clock (per field group). postings are derived locally by the C++ core, so
  * balances and analysis work offline. outbox holds changes not yet confirmed by the server. */
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2  // 2: categories (every statement is IF NOT EXISTS, so it upgrades in place)
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS plans (
   amount_paise INTEGER, due_on TEXT, repeat TEXT NOT NULL DEFAULT 'none', done_on TEXT, entry_id TEXT,
   deleted INTEGER NOT NULL DEFAULT 0, clock TEXT NOT NULL DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS plans_by_due ON plans (due_on) WHERE deleted = 0 AND done_on IS NULL;
+
+-- your categories: a built-in's row (builtin set) renames or hides it; your own are e:<id> / i:<id> in entries
+CREATE TABLE IF NOT EXISTS categories (
+  id TEXT PRIMARY KEY, kind TEXT, builtin TEXT, name TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT '', parent TEXT,
+  words TEXT NOT NULL DEFAULT '[]', hidden INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
+  clock TEXT NOT NULL DEFAULT '{}');
 
 CREATE TABLE IF NOT EXISTS outbox (
   n INTEGER PRIMARY KEY AUTOINCREMENT, op TEXT NOT NULL UNIQUE, entity TEXT NOT NULL, row_id TEXT NOT NULL,

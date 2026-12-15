@@ -101,6 +101,38 @@
         "title": "",
         "repeat": "none"
       }
+    },
+    "categories": {
+      "groups": {
+        "what": [
+          "kind",
+          "builtin"
+        ],
+        "name": [
+          "name"
+        ],
+        "icon": [
+          "icon"
+        ],
+        "parent": [
+          "parent"
+        ],
+        "words": [
+          "words"
+        ],
+        "hidden": [
+          "hidden"
+        ],
+        "deleted": [
+          "deleted"
+        ]
+      },
+      "defaults": {
+        "name": "",
+        "icon": "",
+        "words": [],
+        "hidden": false
+      }
     }
   },
   "cases": [

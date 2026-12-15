@@ -217,3 +217,14 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
 - Running on the development laptop for the owner: its own database (`hisaab_live`, apart from test data),
   started from a desktop shortcut. Hosting on jusjos.com comes later, with the other projects.
 - Tests: server 192, app 93.
+
+### Refinement: your own categories
+- Asked for: own categories instead of generic ones, with sub-categories (Food › Zomato, Swiggy) and new ones
+  (Cigarettes).
+- A `categories` table that syncs like the rest (field groups, tombstones). Entries name your categories
+  `e:<id>` / `i:<id>`; the C++ core, the server and the phone accept them, and their words go to the parser
+  first: "zomato 450 aur swiggy 300 aur sutta 50" is three entries in three of your categories.
+- Food's questions, top list and Insights count what is under it; tapping Food shows the split. The picker
+  opens Food to show Zomato and Swiggy and can make a new category on the spot; Me › Categories edits them all
+  (name, emoji, where it sits, words, hide, delete). Siri uses your names and skips hidden categories.
+- Checked in Chrome (`app/e2e/categories.mjs`, 11 checks). Tests: core 37 (2422 checks), server 205, app 105.

@@ -3,7 +3,7 @@
  * stamp is newer than the stored one, else ignored. Replays change nothing, so sending a change twice is safe. */
 import { ZERO } from './hlc'
 
-export type EntityName = 'entries' | 'cards' | 'words' | 'plans'
+export type EntityName = 'entries' | 'cards' | 'words' | 'plans' | 'categories'
 export type Row = Record<string, unknown> & { id: string; deleted: boolean }
 export type Clock = Record<string, string>
 
@@ -46,6 +46,11 @@ export const ENTITIES: Record<EntityName, Entity> = {
       deleted: ['deleted'],
     },
     defaults: { title: '', repeat: 'none' },
+  },
+  categories: {
+    name: 'categories',
+    groups: { what: ['kind', 'builtin'], name: ['name'], icon: ['icon'], parent: ['parent'], words: ['words'], hidden: ['hidden'], deleted: ['deleted'] },
+    defaults: { name: '', icon: '', words: [], hidden: false },
   },
 }
 

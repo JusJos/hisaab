@@ -1,27 +1,9 @@
 import type { Card } from '../data/books'
 import { accountName, moneyAccounts } from '../lib/accounts'
-import { CATEGORIES } from '../lib/categories'
-import { useApp, useT } from '../store'
+import { useApp } from '../store'
 import { Sheet } from './kit'
 
-export function CategoryPicker({ open, income, value, onPick, onClose }: {
-  open: boolean; income: boolean; value: string | null; onPick: (id: string) => void; onClose: () => void
-}) {
-  const t = useT()
-  const lang = useApp((s) => s.lang)
-  return (
-    <Sheet open={open} onClose={onClose} title={t('pickCategory')}>
-      <div className="cat-grid">
-        {CATEGORIES.filter((c) => c.income === income).map((c) => (
-          <button key={c.id} className={`cat ${c.id === value ? 'on' : ''}`} onClick={() => { onPick(c.id); onClose() }}>
-            <span className="cat-icon" aria-hidden="true">{c.icon}</span>
-            <span>{c[lang]}</span>
-          </button>
-        ))}
-      </div>
-    </Sheet>
-  )
-}
+export { CategoryPicker } from './Categories'
 
 export function AccountPicker({ open, cards, value, allowCards, onPick, onClose, title }: {
   open: boolean; cards: Card[]; value: string | null; allowCards: boolean; onPick: (acc: string) => void; onClose: () => void; title: string

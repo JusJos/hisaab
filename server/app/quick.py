@@ -15,24 +15,16 @@ from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from . import drafts
-from .ask import _indian
+from .ask import _indian, category_names, hidden_categories
 from .money import Ledger
 
 QUICK_NS = uuid5(NAMESPACE_URL, "https://hisaab.app/quick")
 
-CATEGORY = {
-    "food": ("Food", "खाना"), "groceries": ("Groceries", "राशन"), "travel": ("Travel", "सफ़र"), "fuel": ("Fuel", "पेट्रोल"),
-    "shopping": ("Shopping", "ख़रीदारी"), "bills": ("Bills", "बिल"), "rent": ("Rent", "किराया"), "health": ("Health", "सेहत"),
-    "entertainment": ("Fun", "मनोरंजन"), "education": ("Education", "पढ़ाई"), "personal_care": ("Personal care", "देखभाल"),
-    "gifts": ("Gifts", "तोहफ़े"), "emi": ("EMI", "EMI"), "insurance": ("Insurance", "बीमा"), "investment": ("Investment", "निवेश"),
-    "other": ("Other", "अन्य"), "salary": ("Salary", "तनख़्वाह"), "refund": ("Refund", "रिफ़ंड"), "cashback": ("Cashback", "कैशबैक"),
-    "interest": ("Interest", "ब्याज"), "income_other": ("Other income", "अन्य आमदनी"),
-}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def label(category: str | None, lang: str) -> str:
-    return CATEGORY.get(category or "", (category or "", category or ""))[lang == "hi"]
+def label(category: str | None, lang: str, names: dict[str, tuple[str, str]]) -> str:
+    return names.get(category or "", (category or "", category or ""))[lang == "hi"]
 
 
 def rupees(paise: int) -> str:
@@ -45,7 +37,7 @@ def _day(iso: str) -> str:
     return f"{d.day} {MONTHS[d.month - 1]}"
 
 
-def describe(d: dict[str, Any], lang: str) -> str:
+def describe(d: dict[str, Any], lang: str, names: dict[str, tuple[str, str]]) -> str:
     """One item, as it will be read out: "₹250 Rapido (Travel)", "₹2,000 lent to Rohan"."""
     hi, amount, who = lang == "hi", rupees(d["amount_paise"]), d.get("person") or ""
     if d["mode"] == "plan":
@@ -58,7 +50,7 @@ def describe(d: dict[str, Any], lang: str) -> str:
     k = d["kind"]
     if k in ("expense", "income"):
         what = d["note"] or who
-        return f"{amount}{' ' + what if what else ''} ({label(d['category'], lang)})"
+        return f"{amount}{' ' + what if what else ''} ({label(d['category'], lang, names)})"
     if hi:
         return {"transfer": f"{amount} ट्रांसफ़र", "lend": f"{who} को {amount} उधार", "borrow": f"{who} से {amount} उधार",
                 "repay": f"{who} को {amount} लौटाए", "collect": f"{who} से {amount} वापस"}[k]
@@ -83,6 +75,10 @@ def quick(money: Ledger, user_id: UUID, device_id: UUID, text: str, key: str | N
     hi = lang == "hi"
     parsed = money.core.parse(text, money.parse_context(user_id))
     items = [drafts.to_draft(p, text) for p in parsed]
+    hidden = hidden_categories(money.conn, user_id)
+    for d in items:  # you hid it: Other, as when nothing was recognised
+        if d.get("category") in hidden:
+            d["category"] = None
 
     if any(d["mode"] == "question" for d in items):
         answer = money.ask(user_id, text, lang)
@@ -115,7 +111,8 @@ def quick(money: Ledger, user_id: UUID, device_id: UUID, text: str, key: str | N
             saved.append({"entity": "plans", **row})
         created = created or new
 
-    said = "; ".join(describe(d, lang) for d in todo)
+    names = category_names(money.conn, user_id)
+    said = "; ".join(describe(d, lang, names) for d in todo)
     if hi:
         say = f"{'जोड़ दिया' if created else 'पहले ही जुड़ा है'}: {said}" + ("। श्रेणी: अन्य, ऐप में बदल सकते हैं" if defaulted else "")
     else:

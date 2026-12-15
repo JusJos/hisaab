@@ -115,7 +115,8 @@ struct DateExpr {
 
 struct CategoryFound {
     int unit;
-    int category;
+    std::string id;  // built-in ("food") or the user's own ("e:...", "i:...")
+    bool income;
     int priority;  // 0 your words, 1 built-in words, 2 spelling match
 };
 
@@ -584,8 +585,8 @@ class YourWords final : public CategorySource {
 public:
     void find(Sentence& s) const override {
         for (const auto& [word, id] : s.ctx.words) {
-            const int cat = category_index(id);
-            if (cat < 0) continue;
+            const std::optional<bool> income = category_income(id);  // yours may be custom categories too
+            if (!income) continue;
             std::string target;
             for (const Token& t : tokenize(word))
                 if (t.kind == Token::Kind::Word) target += (target.empty() ? "" : " ") + t.key;
@@ -593,7 +594,7 @@ public:
                 std::string joined;
                 for (std::size_t b = a; b < s.to && s.units[b].word(); ++b) {
                     joined += (joined.empty() ? "" : " ") + s.units[b].key;
-                    if (joined == target) s.categories.push_back({static_cast<int>(a), cat, 0});
+                    if (joined == target) s.categories.push_back({static_cast<int>(a), id, *income, 0});
                     if (joined.size() >= target.size()) break;
                 }
             }
@@ -607,7 +608,8 @@ public:
         for (std::size_t i = s.from; i < s.to; ++i)
             if (s.units[i].claim.empty())
                 for (const LexValue& v : s.units[i].roles)
-                    if (v.role == Role::Category) s.categories.push_back({static_cast<int>(i), v.value, 1});
+                    if (v.role == Role::Category)
+                        s.categories.push_back({static_cast<int>(i), kCategories[v.value].id, kCategories[v.value].income, 1});
     }
 };
 
@@ -617,7 +619,7 @@ public:
         for (std::size_t i = s.from; i < s.to; ++i) {
             int cat = -1;
             if (s.units[i].unknown() && spelling_match(s.units[i], cat))
-                s.categories.push_back({static_cast<int>(i), cat, 2});
+                s.categories.push_back({static_cast<int>(i), kCategories[cat].id, kCategories[cat].income, 2});
         }
     }
 };
@@ -769,9 +771,9 @@ public:
 private:
     static std::string decide(Sentence& s) {
         const bool any_income = std::any_of(s.categories.begin(), s.categories.end(),
-                                            [](const CategoryFound& c) { return kCategories[c.category].income; });
+                                            [](const CategoryFound& c) { return c.income; });
         const bool any_expense = std::any_of(s.categories.begin(), s.categories.end(),
-                                             [](const CategoryFound& c) { return !kCategories[c.category].income; });
+                                             [](const CategoryFound& c) { return !c.income; });
         if (s.question) return "question";
         const bool person = s.person_unit >= 0;
         if (s.cue(Cue::Withdraw) && !person) return "withdraw";
@@ -822,7 +824,7 @@ public:
         const bool any = intent == "question";  // "salary kitni aayi?" asks about an income category
         std::vector<CategoryFound> fit;
         for (const CategoryFound& c : s.categories)
-            if (any || (income && kCategories[c.category].income) || (expense && !kCategories[c.category].income))
+            if (any || (income && c.income) || (expense && !c.income))
                 fit.push_back(c);
         if (fit.empty()) {
             if (intent == "income") {
@@ -834,11 +836,11 @@ public:
         std::stable_sort(fit.begin(), fit.end(),
                          [](const CategoryFound& a, const CategoryFound& b) { return a.priority < b.priority; });
         const CategoryFound& best = fit.front();
-        s.r.category = kCategories[best.category].id;
+        s.r.category = best.id;
         s.r.category_source = best.priority == 0 ? "yours" : best.priority == 1 ? "words" : "spelling";
         s.category_unit = best.unit;
         for (const CategoryFound& c : fit) {
-            const std::string id = kCategories[c.category].id;
+            const std::string& id = c.id;
             if (id != *s.r.category &&
                 std::find(s.r.category_alternatives.begin(), s.r.category_alternatives.end(), id) ==
                     s.r.category_alternatives.end() &&

@@ -23,7 +23,8 @@ export function period(id: PeriodId, today: string): Period {
   return { id, from, to: today, before: { from: prev, to: sameDay > monthEnd(prev) ? monthEnd(prev) : sameDay } }
 }
 
-export interface CategoryRow { category: string; paise: number; count: number }
+/** A top category's spending; parts: what it is made of (Food: Zomato, Swiggy and Food itself), when it has any. */
+export interface CategoryRow { category: string; paise: number; count: number; parts?: CategoryRow[] }
 export interface NoteRow { note: string; category: string | null; paise: number; count: number }
 export interface Bucket { from: string; to: string; paise: number }
 export interface MonthRow { month: string; spent: number; earned: number }
@@ -41,6 +42,22 @@ export interface Insights {
   notes: NoteRow[]
   accounts: [string, number][]
   months: MonthRow[]
+}
+
+/** Sub-categories counted under their top category, biggest first; the parts are kept for the drill-down. */
+export function rollUpRows(rows: CategoryRow[], tree: Record<string, string>): CategoryRow[] {
+  const tops = new Map<string, CategoryRow & { parts: CategoryRow[] }>()
+  for (const r of rows) {
+    let root = r.category
+    for (let i = 0; i < 4 && tree[root]; i++) root = tree[root]
+    const top = tops.get(root) ?? { category: root, paise: 0, count: 0, parts: [] }
+    top.paise += r.paise
+    top.count += r.count
+    top.parts.push(r)
+    tops.set(root, top)
+  }
+  return [...tops.values()].sort((a, b) => b.paise - a.paise).map(({ parts, ...t }) =>
+    parts.length > 1 || parts[0].category !== t.category ? { ...t, parts: parts.sort((a, b) => b.paise - a.paise) } : t)
 }
 
 async function sum(books: Books, prefix: string, from: string, to: string, sign = 1): Promise<number> {
@@ -110,7 +127,8 @@ export async function insights(books: Books, p: Period, today: string): Promise<
 
   return {
     spent, earned, before, count: count.n, days,
-    categories: categories.map((r) => ({ category: r.account.slice('expense:'.length), paise: r.paise, count: r.n })),
+    categories: rollUpRows(categories.map((r) => ({ category: r.account.slice('expense:'.length), paise: r.paise, count: r.n })),
+      books.cats.tree()),
     buckets, bucket,
     weekdays: weekdayTotals.map((t, i) => (weekdayCounts[i] ? Math.round(t / weekdayCounts[i]) : 0)),
     notes, accounts: accounts.map((r) => [r.a, r.paise]), months: monthRows,

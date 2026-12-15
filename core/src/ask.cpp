@@ -84,8 +84,7 @@ Query Asker::ask(std::string_view text, const ParseContext& ctx) const {
         q.account = p->account;
         q.amount = p->amount;
     }
-    const bool income_category = q.category && category_index(*q.category) >= 0 &&
-                                 kCategories[category_index(*q.category)].income;
+    const bool income_category = q.category && category_income(*q.category).value_or(false);
 
     // ---- what is asked (most specific first)
     const bool spent = any(kSpent), earned = any(kEarned) && !(q.category && !income_category);

@@ -4,6 +4,7 @@
 import type { Query } from '../core/hisaab'
 import type { Books } from '../data/books'
 import type { Param } from '../data/sql'
+import { family, rollUp } from './categories'
 import { daysBetween } from './dates'
 import { personAccounts, safeToSpend, upcoming, type Upcoming } from './plans'
 
@@ -46,8 +47,9 @@ async function flow(books: Books, q: Query, from: string, to: string, side: 'exp
   params.push(`${side}:%`, from, to)
   let where = ''
   if (q.category) {
-    where += ' AND e.category = ?'
-    params.push(q.category)
+    const all = family(q.category, books.cats.tree())  // Food counts Zomato and Swiggy
+    where += ` AND e.category IN (${all.map(() => '?').join(', ')})`
+    params.push(...all)
   }
   where += accountWhere(q, params)
   const rows = await books.db.query<{ account: string; paise: number; n: number }>(
@@ -73,7 +75,7 @@ export async function run(books: Books, q: Query, today: string): Promise<Result
     }
     case 'top': {
       const f = await flow(books, q, q.from, q.to, 'expense')
-      return { kind: 'top', top: f.top, paise: f.paise }
+      return { kind: 'top', top: q.category ? f.top : rollUp(f.top, books.cats.tree()), paise: f.paise }  // within Food: Zomato vs Swiggy
     }
     case 'compare': {
       const now = await flow(books, q, q.from, q.to, 'expense')

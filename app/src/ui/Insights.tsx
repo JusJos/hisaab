@@ -5,7 +5,7 @@ import type { Card, Entry } from '../data/books'
 import { accountName } from '../lib/accounts'
 import { categoryIcon, categoryLabel } from '../lib/categories'
 import { dayLabel, parseIso, rangeLabel, shortDate, today } from '../lib/dates'
-import { insights, period, type PeriodId } from '../lib/insights'
+import { insights, period, type CategoryRow, type PeriodId } from '../lib/insights'
 import { rupees } from '../lib/money'
 import { useApp, useLive, useT } from '../store'
 import { Columns, DataTable, HBars, type Col } from './charts'
@@ -27,7 +27,7 @@ function postingAccount(from: string): string {
   return `asset:${from}`
 }
 
-type Open = { title: string; category?: string; account?: string } | null
+type Open = { title: string; category?: string; account?: string; parts?: CategoryRow[] } | null
 
 function EntriesSheet({ open, from, to, cards, onClose }: { open: Open; from: string; to: string; cards: Card[]; onClose: () => void }) {
   const entries = useLive(async (b): Promise<Entry[]> => {
@@ -37,8 +37,20 @@ function EntriesSheet({ open, from, to, cards, onClose }: { open: Open; from: st
   }, [open?.category, open?.account, from, to])
   return (
     <Sheet open={!!open} onClose={onClose} title={open?.title}>
+      {open?.parts && <Parts parts={open.parts} />}
       {entries && <EntryList entries={entries} cards={cards} />}
     </Sheet>
+  )
+}
+
+/** What a top category is made of: Food › Zomato ₹450, Swiggy ₹300, Food ₹20. */
+function Parts({ parts }: { parts: CategoryRow[] }) {
+  const lang = useApp((s) => s.lang) as Lang
+  return (
+    <div className="panel parts">
+      <HBars name={lang === 'hi' ? 'अंदर की श्रेणियाँ' : 'Inside this category'}
+        rows={parts.map((c) => ({ key: c.category, paise: c.paise, label: <>{categoryIcon(c.category)} {categoryLabel(c.category, lang)}</>, sub: `${c.count}×` }))} />
+    </div>
   )
 }
 
@@ -146,9 +158,11 @@ export function Insights() {
                   rows={data.categories.map((c) => ({
                     key: c.category, paise: c.paise,
                     label: <>{categoryIcon(c.category)} {categoryLabel(c.category, lang)}</>,
-                    sub: `${c.count}× · ${Math.round((c.paise / data.spent) * 100)}%`,
+                    sub: `${c.count}× · ${Math.round((c.paise / data.spent) * 100)}%`
+                      + (c.parts ? ` · ${c.parts.filter((x) => x.category !== c.category).map((x) => categoryLabel(x.category, lang)).join(', ')}` : ''),
                   }))}
-                  onOpen={(c) => setOpen({ title: `${categoryIcon(c)} ${categoryLabel(c, lang)}`, category: c })} />
+                  onOpen={(c) => setOpen({ title: `${categoryIcon(c)} ${categoryLabel(c, lang)}`, category: c,
+                    parts: data.categories.find((x) => x.category === c)?.parts })} />
               )}
             </Section>
           )}
