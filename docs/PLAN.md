@@ -242,3 +242,13 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
 - Still not read: your own words typed in Devanagari ("ज़ोमैटो" for zomato); "1 jan ko emi 12000" said in
   December is last January (as "25/12 cake" is), fixed with one tap on the date.
 - Tests: core 38 (15 long sentences), server 205, app 105.
+
+### Refinement: one person at a glance
+- Asked for: "how much do I owe a person" with an insight and KPIs. "Rohan ka kitna dena hai" (or tapping a
+  name in "who owes me") opens a card computed from Rohan's two ledger accounts (`app/src/lib/person.ts`): the
+  balance and who owes whom; what you gave (lent + paid back) and got (borrowed + got back); the next plan;
+  the last change; the balance over time as a step line around zero (one hue, the last value labelled, every
+  dot tappable); and every change with the balance after it, as the chart's table.
+- Found on the way: "who owes me" listed a person twice when money went both ways (owes you ₹1,500 and you
+  owe ₹2,000); it now nets each person (you owe ₹500), on the phone and on the server.
+- Checked in Chrome (`app/e2e/person.mjs`, 7 checks). Tests: server 206, app 107.

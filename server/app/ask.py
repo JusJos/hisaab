@@ -199,8 +199,12 @@ def run(conn: psycopg.Connection, core: Core, user_id: UUID, q: dict[str, Any], 
         return {"kind": kind, "paise": sum(i["amount_paise"] or 0 for i in items), "count": len(items),
                 "items": [{**i, "due_on": i["due_on"].isoformat()} for i in items]}
     if kind == "owed":
-        people = [[a.split(":", 2)[2], p] for a, p in balances.items()
-                  if a.startswith(("asset:receivable:", "liability:payable:"))]
+        net: dict[str, int] = {}  # one line per person: lent 2000 and borrowed 3000 is "you owe 1000"
+        for a, p in balances.items():
+            if a.startswith(("asset:receivable:", "liability:payable:")):
+                name = a.split(":", 2)[2]
+                net[name] = net.get(name, 0) + p
+        people = sorted([[n, p] for n, p in net.items() if p], key=lambda np: (-abs(np[1]), np[0]))
         out: dict[str, Any] = {"kind": kind, "to_get": sum(p for _, p in people if p > 0),
                                "to_give": -sum(p for _, p in people if p < 0), "people": people}
         if q.get("person"):

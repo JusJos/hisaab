@@ -2,7 +2,7 @@
  * (what, which days, which filters); lib/ask.ts computes it from the books on this phone. The card shows
  * the number and also what was understood (the days and filters), so a wrong reading is visible at once:
  * nothing here is generated text, every figure comes from the entries. */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ParseContext, Query } from '../core/hisaab'
 import type { Card, Entry } from '../data/books'
 import { accountName } from '../lib/accounts'
@@ -11,6 +11,8 @@ import { categoryIcon, categoryLabel } from '../lib/categories'
 import { dayLabel, rangeLabel, shortDate, today } from '../lib/dates'
 import { rupees } from '../lib/money'
 import { getBooks, useApp, useLive } from '../store'
+import { Sheet } from './kit'
+import { PersonCard } from './Person'
 
 type Lang = 'en' | 'hi'
 
@@ -95,6 +97,8 @@ function Split({ rows, total, lang }: { rows: [string, number][]; total: number;
 
 function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry[]; lang: Lang; people: string[] }) {
   const hi = lang === 'hi'
+  const [open, setOpen] = useState<string | null>(null)  // a person tapped in "who owes me"
+  const close = useCallback(() => setOpen(null), [])
   const named = (account: string) => people.find((p) => p.toLowerCase() === account.toLowerCase()) ?? account
   switch (r.kind) {
     case 'spent':
@@ -184,19 +188,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
         </>
       )
     case 'owed': {
-      if (q.person && r.paise !== undefined) {
-        const p = r.paise
-        return (
-          <>
-            <p className={`answer-big money ${p > 0 ? 'in' : p < 0 ? 'owe' : ''}`}>{rupees(Math.abs(p))}</p>
-            <p className="muted">
-              {p > 0 ? (hi ? `${q.person} से लेने हैं` : `${q.person} owes you`)
-                : p < 0 ? (hi ? `${q.person} को देने हैं` : `You owe ${q.person}`)
-                : (hi ? `${q.person} के साथ हिसाब बराबर` : `All square with ${q.person}`)}
-            </p>
-          </>
-        )
-      }
+      if (q.person && r.paise !== undefined) return <PersonCard person={named(q.person)} />
       return (
         <>
           <div className="answer-pair">
@@ -207,13 +199,16 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
             <ul className="answer-list">
               {r.people.slice(0, 6).map(([name, p]) => (
                 <li key={name + p}>
-                  <span>{named(name)}</span>
-                  <span className={`money ${p > 0 ? 'in' : 'owe'}`}>{p > 0 ? (hi ? 'लेने ' : 'owes you ') : (hi ? 'देने ' : 'you owe ')}{rupees(Math.abs(p))}</span>
+                  <button className="row-btn" onClick={() => setOpen(named(name))}>
+                    <span>{named(name)} ›</span>
+                    <span className={`money ${p > 0 ? 'in' : 'owe'}`}>{p > 0 ? (hi ? 'लेने ' : 'owes you ') : (hi ? 'देने ' : 'you owe ')}{rupees(Math.abs(p))}</span>
+                  </button>
                 </li>
               ))}
               {more(r.people.length - 6, lang)}
             </ul>
           )}
+          <Sheet open={!!open} onClose={close} title={open ?? ''}>{open && <PersonCard person={open} />}</Sheet>
         </>
       )
     }

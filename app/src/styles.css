@@ -290,6 +290,16 @@ button.entry:active { background: var(--bg); }
   fill: var(--ink-2); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round;
 }
 .chart .hit { fill: transparent; outline: none; cursor: pointer; }
+.chart .step { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; }
+.chart .dot { fill: var(--chart); stroke: var(--surface); stroke-width: 2; }
+.chart .dot.on { fill: var(--chart-lift); }
+.chart .zero { stroke: var(--ink-3); stroke-width: 1; shape-rendering: crispEdges; }
+.person { display: grid; gap: 8px; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0; }
+.kpis > div { background: var(--bg); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; align-content: start; }
+.kpis .money { font-size: 18px; font-weight: 700; }
+.chart-title { margin-top: 4px; }
+.row-btn { width: 100%; display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; }
 .chart .hit:focus-visible { stroke: var(--ink); stroke-width: 1.5; }
 .tip {
   position: absolute; pointer-events: none; transform: translate(-50%, calc(-100% - 8px)); z-index: 2;

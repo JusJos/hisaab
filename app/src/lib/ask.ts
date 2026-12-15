@@ -100,9 +100,14 @@ export async function run(books: Books, q: Query, today: string): Promise<Result
     }
     case 'owed': {
       const all = await books.balances()
-      const people = Object.entries(all)
-        .filter(([a]) => a.startsWith('asset:receivable:') || a.startsWith('liability:payable:'))
-        .map(([a, p]) => [a.slice(a.indexOf(':', a.indexOf(':') + 1) + 1), p] as [string, number])
+      const net = new Map<string, number>()  // one line per person: lent 2000 and borrowed 3000 is "you owe 1000"
+      for (const [a, p] of Object.entries(all)) {
+        if (!a.startsWith('asset:receivable:') && !a.startsWith('liability:payable:')) continue
+        const name = a.slice(a.indexOf(':', a.indexOf(':') + 1) + 1)
+        net.set(name, (net.get(name) ?? 0) + p)
+      }
+      const people = [...net].filter(([, p]) => p !== 0)
+        .sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]) || (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0))
       const to_get = people.filter(([, p]) => p > 0).reduce((s, [, p]) => s + p, 0)
       const to_give = -people.filter(([, p]) => p < 0).reduce((s, [, p]) => s + p, 0)
       if (q.person) {

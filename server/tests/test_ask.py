@@ -71,3 +71,15 @@ def test_ask_needs_a_session_and_text(client, user):
 
 def test_indian_grouping():
     assert [_indian(n) for n in (5, 999, 1000, 77300, 1234567, 120000000)] == ["5", "999", "1,000", "77,300", "12,34,567", "12,00,00,000"]
+
+
+def test_who_owes_me_nets_each_person(user):
+    ops = [op("entries", str(uuid.uuid4()), {"kind": k, "amount_paise": a, "occurred_on": "2026-12-01", "category": None,
+                                             "person": "Rohan", "from_account": f, "to_account": t, "note": "", "said": ""},
+              ["what", "amount", "date", "note", "said"])
+           for k, a, f, t in [("lend", 200000, "bank", None), ("borrow", 300000, None, "bank")]]
+    assert all(x["ok"] for x in user.post("/api/sync", {"cursor": 0, "ops": ops}).json()["results"])
+    r = user.post("/api/ask", {"text": "who owes me money", "lang": "en"}).json()
+    assert r["result"]["people"] == [["rohan", -100000]]
+    assert (r["result"]["to_get"], r["result"]["to_give"]) == (0, 100000)
+    assert r["say"] == "People owe you ₹0; you owe ₹1,000"

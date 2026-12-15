@@ -125,3 +125,74 @@ export function DataTable({ head, rows }: { head: string[]; rows: ReactNode[][] 
     </div>
   )
 }
+
+export interface StepPoint { key: string; date: string; value: number; tip: string }
+
+/** A running balance over time: a step line from the first change to today, a dot on every change, the zero
+ * line marked (above it they owe you, below it you owe them). One series: one hue, no legend; the last value is
+ * labelled; every dot can be hovered, focused or tapped for what changed. */
+export function StepLine({ points, today, name, tick, height = 150 }: {
+  points: StepPoint[]; today: string; name: string; tick: (date: string) => string; height?: number
+}) {
+  const [box, width] = useWidth<HTMLDivElement>()
+  const [active, setActive] = useState<number | null>(null)
+  useEffect(() => setActive(null), [points.length])
+  if (!points.length) return null
+  const top = 16, bottom = 22, left = 44, right = 12
+  const plotW = Math.max(0, width - left - right)
+  const plotH = height - top - bottom
+  const day = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 86_400_000
+  const d0 = day(points[0].date), d1 = Math.max(day(today), d0 + 1)
+  const x = (d: string) => left + ((day(d) - d0) / (d1 - d0)) * plotW
+  const hiV = Math.max(0, ...points.map((p) => p.value)), loV = Math.min(0, ...points.map((p) => p.value))
+  const up = hiV > 0 ? niceMax(hiV) : 0, down = loV < 0 ? niceMax(-loV) : 0
+  const span = up + down || 100
+  const y = (v: number) => top + ((up - v) / span) * plotH
+  let path = `M${x(points[0].date)},${y(0)}`
+  for (const p of points) path += `H${x(p.date)}V${y(p.value)}`
+  path += `H${left + plotW}`
+  const last = points[points.length - 1]
+  const on = active !== null && active < points.length ? active : null
+  const hitX = (i: number) => (i === 0 ? left : (x(points[i - 1].date) + x(points[i].date)) / 2)
+
+  return (
+    <div className="chart" ref={box}>
+      {width > 0 && (
+        <svg width={width} height={height} role="group" aria-label={name}>
+          {[up, 0, -down].filter((v, i, all) => all.indexOf(v) === i).map((v) => (
+            <g key={v}>
+              <line className={v === 0 ? 'zero' : 'grid'} x1={left} x2={left + plotW} y1={y(v)} y2={y(v)} />
+              <text className="axis-label" x={left - 6} y={y(v) + 4} textAnchor="end">{v === 0 ? '0' : (v < 0 ? '−' : '') + rupeesShort(Math.abs(v))}</text>
+            </g>
+          ))}
+          <path className="step" d={path} />
+          {points.map((p, i) => (
+            <circle key={p.key} className={`dot ${on === i ? 'on' : ''}`} cx={x(p.date)} cy={y(p.value)} r={on === i ? 5 : 4} />
+          ))}
+          {on === null && (
+            <text className="value-label" x={Math.min(x(last.date) + 8, left + plotW)} y={y(last.value) + (last.value < 0 ? 16 : -8)}
+              textAnchor={x(last.date) + 60 > left + plotW ? 'end' : 'start'}>
+              {(last.value < 0 ? '−' : '') + rupeesShort(Math.abs(last.value))}
+            </text>
+          )}
+          <text className="axis-label" x={left} y={height - 6} textAnchor="start">{tick(points[0].date)}</text>
+          <text className="axis-label" x={left + plotW} y={height - 6} textAnchor="end">{tick(today)}</text>
+          {points.map((p, i) => (
+            <rect key={p.key} className="hit" x={hitX(i)} y={top} height={plotH} tabIndex={0}
+              width={Math.max(8, (i + 1 < points.length ? hitX(i + 1) : left + plotW) - hitX(i))}
+              aria-label={`${p.tip}: ${rupees(p.value)}`}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && setActive(i)}
+              onPointerLeave={(e) => e.pointerType === 'mouse' && setActive(null)}
+              onClick={() => setActive(i)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} />
+          ))}
+        </svg>
+      )}
+      {on !== null && (
+        <div className="tip" style={{ left: Math.min(Math.max(x(points[on].date), 64), width - 64), top: y(points[on].value) }}>
+          <strong className="money">{(points[on].value < 0 ? '−' : '') + rupees(Math.abs(points[on].value))}</strong>
+          <span>{points[on].tip}</span>
+        </div>
+      )}
+    </div>
+  )
+}

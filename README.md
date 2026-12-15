@@ -26,7 +26,9 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 - **Cards, bills, salary, money owed.** A timeline of what's due, "safe to spend" until month end, card
   dues from what each card owes, one tap to mark something paid (with undo), and push reminders at 9 am.
 - **Ask your wallet.** Spent, received, average per day, top categories, compare with last month, balance,
-  what's due, who owes whom, "can I afford 30000?". Each answer shows what it understood.
+  what's due, who owes whom, "can I afford 30000?". Each answer shows what it understood. "Rohan ka kitna
+  dena hai" opens Rohan's card: the balance, what went each way, the next plan, the last change and the
+  balance over time.
 - **Insights.** Categories, day by day with the average, weekdays, last 6 months, most frequent items; every
   chart has a table view and a tap shows the entries behind it.
 - **Siri.** "Hey Siri, Hisaab" → "chai 20" or "bank me kitna hai", through an iPhone Shortcut with a key
