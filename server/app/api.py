@@ -7,12 +7,13 @@ from uuid import UUID
 
 import anyio
 import psycopg
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .auth import AuthService, Session, find_session
 from .errors import Forbidden, NotFound, TooMany, Unauthorized
 from .money import CATEGORIES, Ledger
+from .passkeys import PasskeyService, SignedIn
 from .quick import quick
 from .reminders import Gone, Subscription
 from .sync import SyncIn, sync as run_sync
@@ -88,7 +89,32 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
+def client_header(request: Request) -> None:
+    """Sign-in requests carry X-Hisaab-Client too: another site can't sign a visitor into an account of its own."""
+    if CSRF_HEADER not in request.headers:
+        raise Forbidden("Missing X-Hisaab-Client header", code="csrf")
+
+
+def _signed_in(request: Request, response: Response, token: str, s: Session, new: bool, **extra: Any) -> dict:
+    settings = request.app.state.settings
+    response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=settings.secure_cookies,
+                        max_age=settings.session_days * 86400, path="/")
+    return {"user_id": str(s.user_id), "device_id": str(s.device_id), "new": new, **extra}
+
+
+def _phone_on(request: Request) -> None:
+    if request.app.state.settings.sms == "off":
+        raise NotFound("Phone sign-in isn't set up on this server", code="phone_off")
+
+
 # ---- sign in
+
+
+@router.get("/auth/methods")
+def methods(request: Request) -> dict:
+    """What the sign-in screen offers. Passkeys always (they're free); phone codes only with an SMS sender."""
+    sms = request.app.state.settings.sms
+    return {"passkey": True, "phone": sms != "off", "phone_test": sms == "test"}
 
 
 class PhoneIn(BaseModel):
@@ -103,6 +129,7 @@ class VerifyIn(BaseModel):
 
 @router.post("/auth/code", status_code=202)
 def request_code(body: PhoneIn, request: Request) -> dict:
+    _phone_on(request)
     auth: AuthService = request.app.state.auth
     phone, code = auth.request_code(body.phone, client_ip(request))
     out: dict[str, Any] = {"phone": phone, "expires_in": 300}
@@ -113,11 +140,96 @@ def request_code(body: PhoneIn, request: Request) -> dict:
 
 @router.post("/auth/verify")
 def verify(body: VerifyIn, request: Request, response: Response) -> dict:
+    _phone_on(request)
     auth: AuthService = request.app.state.auth
     token, s, new = auth.verify(body.phone, body.code, body.device, client_ip(request))
-    response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=request.app.state.settings.secure_cookies,
-                        max_age=auth.session_days * 86400, path="/")
-    return {"user_id": str(s.user_id), "device_id": str(s.device_id), "new": new}
+    return _signed_in(request, response, token, s, new)
+
+
+# ---- passkeys: free sign-in with Face ID, a fingerprint or the screen lock (see passkeys.py)
+
+
+class NewAccountIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class PasskeyIn(BaseModel):
+    ticket: str = Field(min_length=1, max_length=64)
+    credential: dict[str, Any]  # the browser's PublicKeyCredential, as JSON
+    device: str = Field("", max_length=60)
+
+
+class RecoverIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    device: str = Field("", max_length=60)
+
+
+def _passkeys(request: Request) -> PasskeyService:
+    return request.app.state.passkeys
+
+
+def _with_code(request: Request, response: Response, done: SignedIn, new: bool) -> dict:
+    extra = {"recovery_code": done.recovery_code} if done.recovery_code else {}
+    return _signed_in(request, response, done.token, done.session, new, **extra)
+
+
+@router.post("/auth/passkey/new-options", dependencies=[Depends(client_header)])
+def new_account_options(body: NewAccountIn, request: Request) -> dict:
+    return _passkeys(request).new_account_options(body.name, client_ip(request))
+
+
+@router.post("/auth/passkey/new", dependencies=[Depends(client_header)])
+def new_account(body: PasskeyIn, request: Request, response: Response) -> dict:
+    """Makes the account. The answer carries the recovery code: the only time the server ever shows it."""
+    return _with_code(request, response, _passkeys(request).create_account(body.ticket, body.credential, body.device),
+                      True)
+
+
+@router.post("/auth/passkey/options", dependencies=[Depends(client_header)])
+def sign_in_options(request: Request) -> dict:
+    return _passkeys(request).sign_in_options(client_ip(request))
+
+
+@router.post("/auth/passkey", dependencies=[Depends(client_header)])
+def passkey_sign_in(body: PasskeyIn, request: Request, response: Response) -> dict:
+    return _with_code(request, response, _passkeys(request).sign_in(body.ticket, body.credential, body.device), False)
+
+
+@router.post("/auth/recover", dependencies=[Depends(client_header)])
+def recover(body: RecoverIn, request: Request, response: Response) -> dict:
+    """A lost phone: the recovery code signs in once, and the answer carries its replacement."""
+    return _with_code(request, response, _passkeys(request).recover(body.code, body.device, client_ip(request)), False)
+
+
+@router.get("/passkeys")
+def list_passkeys(conn: psycopg.Connection = Depends(db), s: Session = Depends(session)) -> list[dict]:
+    return PasskeyService.listing(conn, s.user_id)
+
+
+@router.post("/passkeys/options")
+def add_passkey_options(request: Request, conn: psycopg.Connection = Depends(db),
+                        s: Session = Depends(session)) -> dict:
+    return _passkeys(request).add_options(conn, s.user_id)
+
+
+@router.post("/passkeys", status_code=201)
+def add_passkey(body: PasskeyIn, request: Request, conn: psycopg.Connection = Depends(db),
+                s: Session = Depends(session)) -> list[dict]:
+    _passkeys(request).add(conn, s.user_id, body.ticket, body.credential, body.device)
+    return PasskeyService.listing(conn, s.user_id)
+
+
+@router.delete("/passkeys/{passkey_id}", status_code=204)
+def remove_passkey(passkey_id: str = Path(max_length=1400), conn: psycopg.Connection = Depends(db),
+                   s: Session = Depends(session)) -> Response:
+    PasskeyService.remove(conn, s.user_id, passkey_id)
+    return Response(status_code=204)
+
+
+@router.post("/recovery-code")
+def new_recovery_code(conn: psycopg.Connection = Depends(db), s: Session = Depends(session)) -> dict:
+    """A new recovery code; the old one stops working."""
+    return {"recovery_code": PasskeyService.replace_recovery_code(conn, s.user_id)}
 
 
 @router.post("/auth/sign-out", status_code=204)
@@ -131,12 +243,17 @@ def sign_out(request: Request, conn: psycopg.Connection = Depends(db), s: Sessio
 
 @router.get("/me")
 def me(conn: psycopg.Connection = Depends(db), s: Session = Depends(session)) -> dict:
-    user = conn.execute("SELECT id, phone, name, lang, tz_minutes, seq FROM users WHERE id = %s", (s.user_id,)).fetchone()
+    user = conn.execute(
+        """SELECT id, phone, name, lang, tz_minutes, seq,
+                  EXISTS (SELECT 1 FROM recovery_codes r WHERE r.user_id = users.id) AS has_recovery_code,
+                  (SELECT count(*) FROM passkeys p WHERE p.user_id = users.id) AS passkeys
+           FROM users WHERE id = %s""", (s.user_id,)).fetchone()
     devices = conn.execute(
         """SELECT id, name, created_at, last_seen FROM devices d WHERE user_id = %s
            AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.device_id = d.id AND s.scope = 'add') ORDER BY created_at""",
         (s.user_id,)).fetchall()
     return {"id": str(user["id"]), "phone": user["phone"], "name": user["name"], "lang": user["lang"],
+            "passkeys": user["passkeys"], "has_recovery_code": user["has_recovery_code"],
             "device_id": str(s.device_id), "categories": CATEGORIES,
             "devices": [{"id": str(d["id"]), "name": d["name"], "this": d["id"] == s.device_id,
                          "last_seen": d["last_seen"].isoformat()} for d in devices]}

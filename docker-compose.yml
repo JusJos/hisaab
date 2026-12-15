@@ -24,7 +24,8 @@ services:
       HISAAB_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-hisaab-local}@db:5432/hisaab
       HISAAB_REDIS_URL: redis://redis:6379/0
       HISAAB_SECRET: ${HISAAB_SECRET:?set HISAAB_SECRET, e.g. openssl rand -hex 32}
-      HISAAB_SMS: test
+      # Sign-in is with passkeys, which browsers allow on https:// and on localhost. On a domain, also set
+      # HISAAB_RP_ID (the domain) and HISAAB_ORIGINS (https://the-domain). Phone codes: HISAAB_SMS (off by default).
       HISAAB_SECURE_COOKIES: "0"  # "1" behind HTTPS
     depends_on:
       db: { condition: service_healthy }

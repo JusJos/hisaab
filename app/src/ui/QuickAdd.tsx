@@ -4,28 +4,10 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, Offline } from '../api'
 import { toast, useApp, useT } from '../store'
-import { Sheet } from './kit'
+import { Copy, Sheet } from './kit'
 
 interface Key { id: string; name: string; created_at: string; last_used: string | null; expires_at: string }
 interface NewKey extends Key { key: string }
-
-function Copy({ text, label }: { text: string; label: string }) {
-  const lang = useApp((s) => s.lang)
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      toast(lang === 'hi' ? 'कॉपी हो गया' : 'Copied')
-    } catch {
-      toast(lang === 'hi' ? 'कॉपी नहीं हुआ: दबाकर रखें और कॉपी करें' : 'Couldn’t copy: press and hold to copy')
-    }
-  }
-  return (
-    <div className="copy-row">
-      <code className="keybox" aria-label={label}>{text}</code>
-      <button className="link small" onClick={copy}>{lang === 'hi' ? 'कॉपी' : 'Copy'}</button>
-    </div>
-  )
-}
 
 function Steps({ made, onClose }: { made: NewKey; onClose: () => void }) {
   const lang = useApp((s) => s.lang)

@@ -11,7 +11,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS users (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    phone       text NOT NULL UNIQUE CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),  -- E.164
+    phone       text UNIQUE CHECK (phone ~ '^\+[1-9][0-9]{7,14}$'),  -- E.164; NULL for passkey-only accounts
     name        text NOT NULL DEFAULT '',
     lang        text NOT NULL DEFAULT 'en' CHECK (lang IN ('en', 'hi')),
     tz_minutes  int  NOT NULL DEFAULT 330,  -- minutes east of UTC; India is +5:30 all year
@@ -47,6 +47,32 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at  timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sessions_by_device ON sessions (device_id);
+
+-- Databases made before passkeys required a phone number.
+ALTER TABLE users ALTER COLUMN phone DROP NOT NULL;
+
+-- Passkeys (WebAuthn). The private key stays on the phone (or the user's iCloud / Google keychain); this is the
+-- public half, which can only check signatures, so a leak of this table signs nobody in.
+CREATE TABLE IF NOT EXISTS passkeys (
+    id          bytea PRIMARY KEY,                -- credential id, chosen by the authenticator
+    user_id     uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+    public_key  bytea NOT NULL,                   -- COSE key
+    sign_count  bigint NOT NULL DEFAULT 0,        -- goes up with each use on keys that count; 0 for synced ones
+    transports  text[] NOT NULL DEFAULT '{}',
+    synced      boolean NOT NULL DEFAULT false,   -- backed up to a keychain, so it survives a lost phone
+    name        text NOT NULL DEFAULT '',
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    last_used   timestamptz
+);
+CREATE INDEX IF NOT EXISTS passkeys_by_user ON passkeys (user_id);
+
+-- One recovery code per user, for a lost phone. Using it replaces it. Stored as SHA-256: the code is 80 random
+-- bits, so (like a session token) there's nothing to guess from the hash.
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    user_id     uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    code_hash   bytea NOT NULL UNIQUE,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS cards (
     user_id     uuid NOT NULL REFERENCES users ON DELETE CASCADE,

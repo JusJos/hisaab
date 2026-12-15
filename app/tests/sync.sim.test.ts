@@ -3,7 +3,8 @@
  * When everyone is back online, every phone must hold exactly the server's rows, every outbox must be empty,
  * and every set of books must balance to zero.
  *
- * Needs a running server in test mode: HISAAB_SIM_URL=http://127.0.0.1:8000 (skipped otherwise). One run signs in
+ * Needs a running server with phone codes in test mode (HISAAB_SMS=test) and HISAAB_SIM_URL=http://127.0.0.1:8000
+ * (skipped otherwise). One run signs in
  * 16 phones from one address, and the server allows 20 codes an hour per address: run it about once an hour. */
 import { describe, expect, it } from 'vitest'
 import { Api } from '../src/api'

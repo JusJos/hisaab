@@ -1,4 +1,4 @@
-"""Benchmarks against a running server in test SMS mode (one sign-in; nothing else is touched).
+"""Benchmarks against a running server started with HISAAB_SMS=test (one phone sign-in; nothing else is touched).
 
 python bench.py http://127.0.0.1:8000 [entries]
 

@@ -74,6 +74,8 @@ a { color: inherit; }
 .signin-brand h1 { font-size: 34px; letter-spacing: -.02em; }
 .signin-brand p { color: var(--ink-2); }
 .signin-form { display: grid; gap: 16px; }
+.signin-form h2 { font-size: 20px; }
+.signin-links { display: grid; justify-items: center; gap: 2px; margin-top: 4px; }
 .phone-input { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .phone-input .prefix { padding: 0 4px 0 16px; color: var(--ink-2); }
 .phone-input input { border: 0; flex: 1; min-height: 52px; padding: 0 16px 0 6px; font-size: 20px; background: none; outline: none; letter-spacing: .02em; }

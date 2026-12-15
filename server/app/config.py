@@ -18,7 +18,14 @@ class Settings:
     # Keys the OTP hashes. Without HISAAB_SECRET a random one is made per start: pending codes then die with a
     # restart, which is harmless (ask for a new code); sessions live in the database and survive.
     secret: bytes = field(default_factory=lambda: secrets.token_bytes(32))
-    sms: str = "test"  # test: the code is shown in the app (development only); console: printed in the server log
+    # Phone sign-in needs an SMS provider, which costs money per code, so it's off unless asked for. test: the code
+    # is shown in the app (development and tests only, never on a real server); console: printed in the server log.
+    sms: str = "off"
+    # Passkeys: the site's domain (its "relying party id") and the exact origins pages may sign in from. A passkey
+    # made for one domain can't be used on any other, which is what makes it phishing-proof. Browsers allow passkeys
+    # on https:// and on http://localhost only.
+    rp_id: str = "localhost"
+    origins: tuple[str, ...] = ("http://localhost:8000", "http://localhost:5173")
     secure_cookies: bool = False  # True behind HTTPS
     core_lib: Path = ROOT / "core" / "build" / _LIB
     web_dist: Path = ROOT / "app" / "dist"
@@ -34,7 +41,9 @@ class Settings:
             database_url=env("HISAAB_DATABASE_URL", cls.database_url),
             redis_url=env("HISAAB_REDIS_URL", cls.redis_url),
             secret=secret.encode() if secret else secrets.token_bytes(32),
-            sms=env("HISAAB_SMS", "test"),
+            sms=env("HISAAB_SMS", cls.sms),
+            rp_id=env("HISAAB_RP_ID", cls.rp_id),
+            origins=tuple(o.strip() for o in env("HISAAB_ORIGINS", ",".join(cls.origins)).split(",") if o.strip()),
             secure_cookies=env("HISAAB_SECURE_COOKIES", "0") == "1",
             core_lib=Path(env("HISAAB_CORE_LIB", str(cls.core_lib))),
             web_dist=Path(env("HISAAB_WEB_DIST", str(cls.web_dist))),

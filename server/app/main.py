@@ -16,6 +16,7 @@ from .config import Settings
 from .core import Core
 from .db import Database
 from .errors import AppError, NotFound
+from .passkeys import PasskeyService
 from .reminders import PushSender, Scheduler, WebPush
 
 MAX_BODY = 2 * 1024 * 1024
@@ -35,6 +36,8 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
         app.state.sms = sms or (TestSms() if settings.sms == "test" else ConsoleSms())
         app.state.auth = AuthService(app.state.db, RateLimiter(app.state.redis), app.state.sms, settings.secret,
                                      settings.session_days)
+        app.state.passkeys = PasskeyService(app.state.db, app.state.redis, app.state.auth.limiter, settings.rp_id,
+                                            settings.origins, settings.session_days)
         app.state.push = push or (WebPush(app.state.db) if settings.push == "web" else None)
         scheduler = None
         if app.state.push and settings.reminders:

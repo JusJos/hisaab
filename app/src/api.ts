@@ -52,8 +52,10 @@ export class Api {
 
 export interface Me {
   id: string
-  phone: string
+  phone: string | null // null: signed up with a passkey
   name: string
+  passkeys: number
+  has_recovery_code: boolean
   lang: 'en' | 'hi'
   device_id: string
   devices: { id: string; name: string; this: boolean; last_seen: string }[]

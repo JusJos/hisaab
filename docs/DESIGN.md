@@ -94,10 +94,24 @@ every outbox must be empty and every set of books must balance to zero. It passe
 
 ## Sign-in and security
 
-- **Phone + OTP.** Codes are 6 digits, stored only as an HMAC (a database leak reveals no codes), expire in 5
+- **Passkeys (WebAuthn), free.** Signing up makes a key pair on the phone for this site; the private key stays
+  in the phone's secure hardware (or the user's iCloud / Google keychain, which syncs it) and is unlocked with
+  Face ID, a fingerprint or the screen lock. The server stores only the public key and checks a signature over
+  a fresh random challenge, so there is no SMS bill and nothing in the database that signs anyone in.
+  Challenges sit in Redis for 5 minutes under a random ticket and are taken with `GETDEL` (each works once).
+  The browser signs the page's origin with it and the server checks it, so a look-alike site gets nothing
+  usable. User verification is required. Passkeys are discoverable: sign-in needs no username. A signature
+  counter that goes backwards (a cloned key) is refused; synced passkeys report 0 and are fine. The library is
+  `py_webauthn`; the tests use a software authenticator written from the spec (`server/tests/authenticator.py`),
+  and `app/e2e/passkey.mjs` runs the whole flow in Chrome with a virtual authenticator.
+- **Recovery code** for a lost phone: 16 characters (80 random bits) shown once at sign-up, stored as SHA-256,
+  10 tries an hour per IP. Using it signs in and swaps it for a new code in the same UPDATE, so it works once.
+  The app then offers to add a passkey on the new phone, and Me → Sign-in lists passkeys to remove.
+- **Phone + OTP** (off unless `HISAAB_SMS` is set, because every SMS costs money). Codes are 6 digits, stored only as an HMAC (a database leak reveals no codes), expire in 5
   minutes, allow 5 tries, and are rate limited per number (one every 30 s, 5 an hour) and per IP (20 an hour)
   in Redis. The answer is the same for known and unknown numbers. Sending real SMS in India needs a paid
   provider and DLT registration, so the sender is an interface and test mode shows the code on screen.
+- **Sign-in requests** carry `X-Hisaab-Client` too, so another site can't sign a visitor into its own account.
 - **Sessions** are opaque random tokens stored as SHA-256 (signing a device out is deleting a row, unlike a
   JWT). The app uses an httpOnly SameSite cookie; any cookie request that changes something must also carry
   `X-Hisaab-Client`, which another site can't add without a CORS preflight that the API never approves.
@@ -135,13 +149,14 @@ On iPhone, web push works for apps added to the Home Screen (iOS 16.4+), and the
 | | Phone | Server |
 |---|---|---|
 | Engine | SQLite 3.55 (WebAssembly) in a Web Worker, OPFS storage (falls back to memory) | PostgreSQL 17 |
-| Tables | entries, postings, cards, words, plans, outbox, meta | users, otp_codes, devices, sessions, entries, postings, cards, words, plans, push_subscriptions, server_keys, reminders_sent |
+| Tables | entries, postings, cards, words, plans, outbox, meta | users, passkeys, recovery_codes, otp_codes, devices, sessions, entries, postings, cards, words, plans, push_subscriptions, server_keys, reminders_sent |
 | Checks | the C++ factory before every write | the C++ factory, CHECK constraints, the deferred double-entry trigger |
 
 ## What is not done
 
-- Not deployed. Running it for real needs HTTPS hosting and an SMS provider (with DLT registration in India).
-- Sign-in codes in test mode are shown on screen; that must be off in production (`HISAAB_SMS`).
+- Not deployed. Running it for real needs HTTPS hosting on a domain (passkeys are tied to it:
+  `HISAAB_RP_ID`, `HISAAB_ORIGINS`). Phone sign-in additionally needs an SMS provider (DLT registration in India).
+- `HISAAB_SMS=test` shows phone codes on screen; it is for development and tests only.
 - No end-to-end encryption: the server can read the books it syncs.
 - No bank or SMS-statement import; entries are typed or spoken.
 - The usage report (`python -m app.stats`) gives counts only; there is no analytics pipeline.

@@ -29,9 +29,12 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
   chart has a table view and a tap shows the entries behind it.
 - **Siri.** "Hey Siri, Hisaab" → "chai 20" or "bank me kitna hai", through an iPhone Shortcut with a key
   that can only add and ask.
-- **Phone number + OTP sign-in.** English and Hindi screens.
+- **Free sign-in with passkeys.** Face ID, a fingerprint or the screen lock: no SMS bill, no password,
+  nothing to phish. A one-time recovery code covers a lost phone. Phone number + OTP is built in too, and
+  stays off until an SMS provider is set up. English and Hindi screens.
 
 <p>
+  <img src="docs/screenshots/signin.png" width="200" alt="Sign-in: Sign in with passkey (Face ID, fingerprint or screen lock), create account, or use a recovery code">
   <img src="docs/screenshots/insights.png" width="200" alt="Insights: spent, received, saved; categories as bars; day by day columns with an average line; weekdays; six months">
   <img src="docs/screenshots/compare.png" width="200" alt="Asking 'compare with last month'">
   <img src="docs/screenshots/insights-tooltip.png" width="200" alt="Tapping a day shows its total">
@@ -43,15 +46,15 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 | Part | What | Notes |
 |---|---|---|
 | `core/` | C++20 | Parser (tokenizer, phrase trie, BK-tree typo matching, number grammar, Chain of Responsibility recognizers), entry types with double-entry postings, question reader. Compiled to **WebAssembly** for the phone and a **shared library** for the server: the same code reads every sentence on both. |
-| `server/` | Python, FastAPI, PostgreSQL 17, Redis | OTP sign-in, sessions, the sync endpoint, a deferred trigger that checks every entry balances, reminders (web push), Siri quick add, questions. The C++ core through ctypes. |
+| `server/` | Python, FastAPI, PostgreSQL 17, Redis | Passkey (WebAuthn) and OTP sign-in, sessions, the sync endpoint, a deferred trigger that checks every entry balances, reminders (web push), Siri quick add, questions. The C++ core through ctypes. |
 | `app/` | TypeScript, React 19, Vite | Installable web app. SQLite (WebAssembly) in a worker with OPFS storage, a sync engine with backoff, a service worker for offline, charts in plain SVG. |
 | `shared/` | JSON | Cases that several implementations must agree on: merge rules (Python and TypeScript), questions (C++, TypeScript and Python), sentence → entry (TypeScript and Python). |
 
 The design, the sync protocol and the security choices are in [docs/DESIGN.md](docs/DESIGN.md); the plan
 with each step's results is in [docs/PLAN.md](docs/PLAN.md).
 
-**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 163,
-app 88. The app's tests include a simulation of several phones going offline and online against the real
+**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 186,
+app 93. The app's tests include a simulation of several phones going offline and online against the real
 server, with lost replies and repeated requests, that must end with identical books on every device.
 
 **Speed** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)): 12 µs a sentence natively, 18 µs in WebAssembly; sync
@@ -65,7 +68,8 @@ With Docker:
 HISAAB_SECRET=$(openssl rand -hex 32) docker compose up --build
 ```
 
-Then open http://localhost:8000. There is no SMS provider yet, so the sign-in code is shown on screen.
+Then open http://localhost:8000 and create an account with a passkey. Use `localhost`, not `127.0.0.1`:
+browsers allow passkeys only on `https://` addresses and on `localhost`.
 
 Without Docker (what development used): build the core, then start the server and the app.
 
@@ -76,6 +80,7 @@ cd server
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 HISAAB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/hisaab \
 HISAAB_SECRET=dev-only-secret .venv/bin/python -m uvicorn app.main:app --port 8000
+# add HISAAB_SMS=test to also offer phone sign-in, with the code shown on screen (development only)
 
 cd app && npm ci && npm run dev      # http://localhost:5173, the API is proxied to :8000
 ```
@@ -83,7 +88,8 @@ cd app && npm ci && npm run dev      # http://localhost:5173, the API is proxied
 Tests: `core/build/hisaab_tests`; `cd server && python -m pytest` (needs PostgreSQL with a `hisaab_test`
 database and starts its own Redis, or set `HISAAB_TEST_DATABASE_URL` and `HISAAB_TEST_REDIS_URL`);
 `cd app && npx vitest run` (add `HISAAB_SIM_URL=http://127.0.0.1:8000` to run the sync simulation against a
-running server). The WebAssembly build needs Emscripten: `emcmake cmake -S core -B core/build-wasm && cmake
+running server started with `HISAAB_SMS=test`). End to end in Chrome, with a virtual passkey device:
+`node app/e2e/passkey.mjs`, `look.mjs` and `siri.mjs`. The WebAssembly build needs Emscripten: `emcmake cmake -S core -B core/build-wasm && cmake
 --build core/build-wasm && cd app && npm run core`.
 
 ## Siri
@@ -95,5 +101,6 @@ instead.
 
 ## Status
 
-A complete build, not deployed. Running it for real needs HTTPS hosting and an SMS provider (in India, with
-DLT registration); until then sign-in codes are shown on screen in test mode.
+A complete build, not deployed. Running it for real needs HTTPS hosting on a domain: passkeys belong to the
+domain, set with `HISAAB_RP_ID` (e.g. `hisaab.example.com`) and `HISAAB_ORIGINS` (`https://hisaab.example.com`).
+Sign-in costs nothing. Phone sign-in is optional and needs an SMS provider (in India, with DLT registration).

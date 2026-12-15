@@ -4,3 +4,4 @@ pydantic==2.14.4
 psycopg[binary,pool]==3.3.10
 redis==8.2.0
 pywebpush==2.5.0
+webauthn==2.8.0

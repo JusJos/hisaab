@@ -1,6 +1,7 @@
-/* Small building blocks: icons, bottom sheet, chips, money text. */
+/* Small building blocks: icons, bottom sheet, chips, money text, a copy row. */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { rupees } from '../lib/money'
+import { toast, useApp } from '../store'
 
 const paths: Record<string, string> = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
@@ -73,4 +74,23 @@ export function Chip({ children, onClick, tone, label }: { children: ReactNode; 
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>
+}
+
+/** A secret shown once (a Siri key, a recovery code) with a Copy button. */
+export function Copy({ text, label }: { text: string; label: string }) {
+  const lang = useApp((s) => s.lang)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast(lang === 'hi' ? 'कॉपी हो गया' : 'Copied')
+    } catch {
+      toast(lang === 'hi' ? 'कॉपी नहीं हुआ: दबाकर रखें और कॉपी करें' : 'Couldn’t copy: press and hold to copy')
+    }
+  }
+  return (
+    <div className="copy-row">
+      <code className="keybox" aria-label={label}>{text}</code>
+      <button className="link small" onClick={copy}>{lang === 'hi' ? 'कॉपी' : 'Copy'}</button>
+    </div>
+  )
 }

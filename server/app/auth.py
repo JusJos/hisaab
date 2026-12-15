@@ -1,4 +1,4 @@
-"""Sign in with a phone number and a one-time code.
+"""Sessions, and sign in with a phone number and a one-time code (passkeys are in passkeys.py).
 
 * The code is 6 random digits (secrets, not random), valid 5 minutes, 5 tries. Only an HMAC of it is stored.
 * Asking for a code is rate-limited per number and per IP (Redis), so nobody can flood a phone with SMS or
@@ -104,6 +104,16 @@ def token_hash(token: str) -> bytes:
     return hashlib.sha256(token.encode()).digest()
 
 
+def open_session(conn: psycopg.Connection, user_id: UUID, device_name: str, days: int) -> tuple[str, Session]:
+    """Signs a new device in: a device row and a session on it. Returns the token, which is shown only to the client."""
+    token = secrets.token_urlsafe(32)
+    device = conn.execute("INSERT INTO devices (user_id, name) VALUES (%s, %s) RETURNING id",
+                          (user_id, (device_name or "")[:60])).fetchone()
+    conn.execute("INSERT INTO sessions (token_hash, user_id, device_id, expires_at) VALUES (%s, %s, %s, %s)",
+                 (token_hash(token), user_id, device["id"], datetime.now(timezone.utc) + timedelta(days=days)))
+    return token, Session(user_id, device["id"], "full")
+
+
 def find_session(conn: psycopg.Connection, token: str) -> Session:
     row = conn.execute(
         "SELECT user_id, device_id, scope FROM sessions WHERE token_hash = %s AND expires_at > now()",
@@ -166,17 +176,12 @@ class AuthService:
             left = MAX_TRIES - 1 - row["attempts"]
             raise BadRequest(f"Wrong code. {left} {'try' if left == 1 else 'tries'} left.", code="code_wrong")
 
-        token = secrets.token_urlsafe(32)
         with self.db.tx() as conn:
             user = conn.execute(
                 """INSERT INTO users (phone) VALUES (%s) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
                    RETURNING id, (xmax = 0) AS created""", (phone,)).fetchone()
-            device = conn.execute("INSERT INTO devices (user_id, name) VALUES (%s, %s) RETURNING id",
-                                  (user["id"], (device_name or "")[:60])).fetchone()
-            conn.execute("INSERT INTO sessions (token_hash, user_id, device_id, expires_at) VALUES (%s, %s, %s, %s)",
-                         (token_hash(token), user["id"], device["id"],
-                          datetime.now(timezone.utc) + timedelta(days=self.session_days)))
-        return token, Session(user["id"], device["id"], "full"), bool(user["created"])
+            token, session = open_session(conn, user["id"], device_name, self.session_days)
+        return token, session, bool(user["created"])
 
     @staticmethod
     def create_key(conn: psycopg.Connection, user_id: UUID, name: str) -> dict:

@@ -2,8 +2,8 @@
 
 Type or say "250 spent on rapido", "chai ke 210", "salary 50k aayi", "Rohan ko 4000 dene hain 20 ko" in Hindi or
 English. Hisaab files it under the right category, keeps cards, bills and money owed on a timeline, answers
-questions about your wallet with exact numbers, and works offline (syncs when back online). Sign in with phone
-number + OTP. Simple, light, fast.
+questions about your wallet with exact numbers, and works offline (syncs when back online). Sign in free with a
+passkey (Face ID, fingerprint or screen lock); phone number + OTP when an SMS provider is set up. Simple, light, fast.
 
 **The rule that shapes everything:** nothing important is guessed silently. Amounts are read exactly, a category
 comes from a word list and your own past choices (never a black box), and every entry is shown before it is
@@ -15,7 +15,7 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
  Phone (installable web app, works offline)                    Server
  ┌──────────────────────────────────────────┐                 ┌───────────────────────────────┐
  │ React UI: input bar, preview, timeline,   │                 │ FastAPI                       │
- │ analysis, ask                             │   sync (deltas, │  • phone + OTP login          │
+ │ analysis, ask                             │   sync (deltas, │  • passkey + OTP login        │
  │ C++ core (WebAssembly): parser, money,    │◄──────────────► │  • sync: op log, cursors      │
  │ ledger, questions                         │   idempotent)   │  • reminders, push            │
  │ SQLite (WebAssembly, stored on the phone) │                 │ C++ core (same code, ctypes)  │
@@ -34,7 +34,7 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
 | One core everywhere | The C++ core is compiled to **WebAssembly** for the phone (offline) and loaded with ctypes on the server: same parser, same numbers on both sides. | C++, systems |
 | Offline + sync | Local-first: every change is an operation in a log with a **hybrid logical clock** and a unique id; sync sends deltas after a cursor; replays are **idempotent**; conflicts resolved per field. Proved by a **deterministic simulation** of many devices going offline/online with dropped and repeated messages: all copies must end identical, no rupee lost. | Distributed systems, networking |
 | Storage | Phone: **SQLite** in WebAssembly (persistent storage requested). Server: **PostgreSQL** (ledger, op log, indexes, window functions for analysis, transactions). Redis: OTP rate limits, reminder queue. | DB |
-| Login | Phone + OTP: codes stored hashed, 5-minute expiry, limited attempts, rate limits per number and per IP, same answer for known and unknown numbers. SMS sender is an interface (test mode shows the code; a real SMS provider at launch). httpOnly session cookie + CSRF header. | Security |
+| Login | **Passkeys (WebAuthn)**, free: public keys only on the server, one-use challenges, origin-bound, user verification required; a recovery code for a lost phone (added after step 8). Phone + OTP: codes stored hashed, 5-minute expiry, limited attempts, rate limits per number and per IP, same answer for known and unknown numbers. SMS sender is an interface (test mode shows the code; a real SMS provider at launch). httpOnly session cookie + CSRF header. | Security |
 | Ask your wallet | Questions parse to query objects (**Interpreter / Command**): total, compare, top, can-I-afford, when-due, who-owes. The answer shows the numbers behind it. | Parsing, SQL |
 | Reminders | Due items on a timeline; a scheduler sends web push at 9 am local time, claiming each reminder with a unique row so it goes out once even with several workers. | Scheduling, networking |
 | Quick add from anywhere | iPhone Shortcut (Siri, Back Tap, Action Button, Control Center) calls a quick-add API with a scoped key that can only add; an idempotency key stops a retried request from adding twice. | Security, API design |
@@ -193,3 +193,20 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
   by the input bar. Those words now mark a question when no amount is said ("spending 200 on chai" is still an
   entry), and a test checks that the parser flags every shared question.
 - Tests: core 34 (2,393 checks), server 163, app 88.
+
+### After step 8: free sign-in with passkeys
+- Asked for: a login that costs nothing. SMS codes cost money per message (and DLT registration in India), so
+  sign-in is now **passkeys**: Face ID, a fingerprint or the screen lock, no password, no SMS, no limit.
+- Server (`server/app/passkeys.py`, py_webauthn): sign up (name → passkey → account + recovery code), sign in
+  with no username, add or remove passkeys, recovery code that works once and is replaced. New tables
+  `passkeys` and `recovery_codes`; `users.phone` is now optional. Phone + OTP stays, off unless `HISAAB_SMS`
+  is set (`GET /api/auth/methods` tells the app which to show).
+- 23 tests with a software authenticator built from the spec: wrong origin or domain, no user verification,
+  forged signature, replayed answer, cloned key (counter going backwards), another user's ticket, a removed
+  passkey, recovery code reuse and guessing limits. Deliberately breaking the origin and verification checks
+  makes them fail.
+- App: new sign-in screen (passkey first, create account, recovery code, phone only if offered) and
+  Me → Sign-in. Checked end to end in Chrome with a virtual passkey device (`app/e2e/passkey.mjs`, 11 checks):
+  sign up, sign out and back in, lose the phone, recover with the code, add a passkey on the new phone,
+  remove the lost one, old code refused.
+- Tests: server 186, app 93.

@@ -2,8 +2,9 @@
 // (POST /api/quick with the key) and check the entry reaches the app by sync.
 // node e2e/siri.mjs <base url> <screenshot dir>
 import { chromium } from 'playwright-core'
+import { addPasskeyDevice, signUpWithPasskey } from './passkey-device.mjs'
 
-const [base = 'http://127.0.0.1:8000', out = '.'] = process.argv.slice(2)
+const [base = 'http://localhost:8000', out = '.'] = process.argv.slice(2)
 const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const browser = await chromium.launch({ executablePath: chrome, headless: true })
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'en-IN' })
@@ -11,11 +12,9 @@ const logs = []
 page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`))
 const shot = (name) => page.screenshot({ path: `${out}/${name}.png` })
 
+await addPasskeyDevice(page)
 await page.goto(base)
-await page.getByPlaceholder('98765 43210').fill(process.env.PHONE ?? '9000000071')
-await page.getByRole('button', { name: 'Send code' }).click()
-await page.locator('.code-input').fill(await page.locator('.notice strong').textContent())
-await page.getByPlaceholder(/chai 20/).waitFor()
+await signUpWithPasskey(page)
 
 await page.evaluate(() => { location.hash = '#/me' })
 await page.getByRole('button', { name: 'Set up Siri' }).click()

@@ -5,6 +5,7 @@ import { categoryIcon, categoryLabel } from '../lib/categories'
 import { parseRupees, rupeesInput } from '../lib/money'
 import { getBooks, refreshMe, setLang, signOut, store, toast, useApp, useLive, useT } from '../store'
 import { Empty, Icon, Sheet } from './kit'
+import { Passkeys } from './Passkeys'
 import { QuickAdd } from './QuickAdd'
 import { Reminders } from './Reminders'
 
@@ -103,7 +104,6 @@ export function Me() {
       <header className="top"><h1>{t('me')}</h1></header>
       <section className="panel">
         <label className="field"><span>{t('name')}</span><input value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName} maxLength={60} /></label>
-        <p className="muted small">{me?.phone}</p>
         <div className="field"><span>{t('language')}</span>
           <div className="seg">
             <button className={lang === 'en' ? 'on' : ''} onClick={() => changeLang('en')}>English</button>
@@ -145,6 +145,8 @@ export function Me() {
           </div>
         )}
       </section>
+
+      <Passkeys />
 
       {me && (
         <section>
