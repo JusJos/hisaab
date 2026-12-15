@@ -34,6 +34,7 @@ struct Unit {
     bool capitalised = false;
     bool devanagari = false;
     std::string claim;  // who took it
+    mutable int fuzzy = -2;  // spelling_match's answer, kept: -2 not asked yet, -1 none, else the category
 
     bool has(Role r) const {
         return std::any_of(roles.begin(), roles.end(), [&](const LexValue& v) { return v.role == r; });
@@ -632,6 +633,11 @@ public:
 // One wrong, missing, extra or swapped letter in a word of 4-7 letters (not the first of 4), two from 8 letters. If the nearest
 // words belong to different categories, it is not a match: better to ask than to guess.
 bool spelling_match(const Unit& u, int& category) {
+    if (u.fuzzy != -2) {  // the person and category recognizers both ask about the same word
+        category = u.fuzzy;
+        return u.fuzzy >= 0;
+    }
+    u.fuzzy = -1;
     if (u.devanagari || u.number) return false;
     const Lexicon& lex = Lexicon::builtin();
     const std::u32string q = to_u32(u.key);
@@ -645,14 +651,15 @@ bool spelling_match(const Unit& u, int& category) {
     bool tie = false;
     for (const auto& [node, lev] : lex.fuzzy.within(q, 2 * allowed)) {
         (void)lev;
+        if (!first_ok(lex.fuzzy.word(node))) continue;
         const int d = osa_distance(q, lex.fuzzy.word(node));
-        if (d > allowed || !first_ok(lex.fuzzy.word(node))) continue;
+        if (d > allowed) continue;
         const int c = lex.fuzzy_words[lex.fuzzy.id(node)].second;
         if (d < best) best = d, cat = c, tie = false;
         else if (d == best && c != cat) tie = true;
     }
     if (cat < 0 || tie) return false;
-    category = cat;
+    category = u.fuzzy = cat;
     return true;
 }
 
@@ -1013,8 +1020,13 @@ bool is_item(const Unit& u) {
 // "chai 20 samosa 30 auto 50" and "500 on groceries 200 on fruits" are lists said without "aur". A stretch
 // with several amounts is cut so that each piece has one amount and names its own thing; if no cut does that
 // ("3 cigarette 60", "bill 2400 mera share 800"), it stays one entry and the app asks which amount.
-std::vector<std::pair<std::size_t, std::size_t>> split_list(const ParseContext& ctx, std::vector<Unit> units,
+std::vector<std::pair<std::size_t, std::size_t>> split_list(const ParseContext& ctx, const std::vector<Unit>& all,
                                                             std::size_t from, std::size_t to) {
+    // most entries hold one number: nothing to cut, and no copy of the words to make
+    if (std::count_if(all.begin() + static_cast<std::ptrdiff_t>(from), all.begin() + static_cast<std::ptrdiff_t>(to),
+                      [](const Unit& u) { return u.number; }) < 2)
+        return {{from, to}};
+    std::vector<Unit> units = all;  // the trial run below claims words
     Sentence s(ctx, units, from, to);
     DateRecognizer{}.run(s);  // "20 dec ko" is a date, not ₹20
     std::vector<std::pair<std::size_t, std::size_t>> amounts;
