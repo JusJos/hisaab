@@ -101,6 +101,13 @@ running server started with `HISAAB_SMS=test`). End to end in Chrome, with a vir
 Demo: `cd app && npm run build:demo` builds the app into `app/dist-demo` for jusjos.com/hisaab: no sign-in, made-up
 books typed through the real parser on every visit, kept in memory, and no server calls (`node app/e2e/demo.mjs <site>`).
 
+## Put it online
+
+On any Ubuntu 24.04 server whose domain points at it (I use Oracle Cloud's free Ampere VM):
+`sudo bash deploy/setup.sh hisaab.example.com`. It installs Docker, opens ports 80 and 443, makes the secrets
+(`deploy/.env`, never committed) and starts [deploy/compose.yml](deploy/compose.yml): Caddy in front with automatic
+HTTPS, then the app, PostgreSQL and Redis, each restarting on its own. Passkeys are tied to that domain.
+
 ## Siri
 
 In the app, Me → Set up Siri makes a key and shows the Shortcut steps: Dictate Text → Get Contents of URL

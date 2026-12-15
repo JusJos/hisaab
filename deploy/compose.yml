@@ -1,0 +1,56 @@
+# Hisaab on one server, behind HTTPS: Caddy (certificates from Let's Encrypt, renewed on its own), the app,
+# PostgreSQL and Redis. Only Caddy is reachable from outside. Secrets live in deploy/.env (made by setup.sh).
+#   cd deploy && docker compose up -d --build
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      HISAAB_HOST: ${HISAAB_HOST:?set HISAAB_HOST in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+
+  app:
+    build: ..
+    restart: unless-stopped
+    environment:
+      HISAAB_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?}@db:5432/hisaab
+      HISAAB_REDIS_URL: redis://redis:6379/0
+      HISAAB_SECRET: ${HISAAB_SECRET:?}
+      HISAAB_RP_ID: ${HISAAB_HOST}
+      HISAAB_ORIGINS: https://${HISAAB_HOST}
+      HISAAB_SECURE_COOKIES: "1"
+      HISAAB_BACKUP_DIR: /backups
+      # only Caddy can reach the app, so the client address it forwards is the visitor's (rate limits use it)
+      FORWARDED_ALLOW_IPS: "*"
+    volumes: [backups:/backups]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hisaab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hisaab"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+volumes:
+  db:
+  backups:
+  caddy_data:
+  caddy_config:
