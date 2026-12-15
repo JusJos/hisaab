@@ -20,7 +20,7 @@ function Steps({ made, onClose }: { made: NewKey; onClose: () => void }) {
           ? 'यह चाबी सिर्फ़ एक बार दिखेगी। यह केवल एंट्री जोड़ और सवाल पूछ सकती है; इसे कभी भी हटा सकते हैं।'
           : 'This key is shown only once. It can only add entries and ask questions, and you can remove it any time.'}</p>
         <ol>
-          <li>{hi ? 'Shortcuts ऐप खोलें → + → नाम रखें “Hisaab”।' : 'Open the Shortcuts app → + → name it “Hisaab”.'}</li>
+          <li>{hi ? 'Shortcuts ऐप खोलें → + → नाम रखें “Fold”।' : 'Open the Shortcuts app → + → name it “Fold”.'}</li>
           <li>{hi ? '“Dictate Text” जोड़ें (भाषा: English (India) या हिंदी)।' : 'Add “Dictate Text” (language: English (India) or Hindi).'}</li>
           <li>
             {hi ? '“Get Contents of URL” जोड़ें। URL:' : 'Add “Get Contents of URL”. URL:'}
@@ -33,7 +33,7 @@ function Steps({ made, onClose }: { made: NewKey; onClose: () => void }) {
               : '(Optional: header Idempotency-Key = Current Date, so a retry is never added twice.)'}</span>
           </li>
           <li>{hi ? '“Get Dictionary Value” जोड़ें, Key: say। फिर “Speak Text”।' : 'Add “Get Dictionary Value” with Key: say, then “Speak Text”.'}</li>
-          <li>{hi ? 'बोलें: “Hey Siri, Hisaab” → “chai 20” या “bank me kitna hai”।' : 'Say “Hey Siri, Hisaab” → “chai 20” or “bank me kitna hai”.'}</li>
+          <li>{hi ? 'बोलें: “Hey Siri, Fold” → “chai 20” या “bank me kitna hai”।' : 'Say “Hey Siri, Fold” → “chai 20” or “bank me kitna hai”.'}</li>
         </ol>
         <p className="muted small">{hi
           ? 'Siri पूरी बात होने पर ही जोड़ता है; रक़म, नाम या तारीख़ छूटे तो पूछता है। इसके लिए इंटरनेट चाहिए।'
@@ -91,8 +91,8 @@ export function QuickAdd() {
       <h2 className="section-head"><span>{t('quickAdd')}</span></h2>
       <div className="panel">
         <p className="muted small">{hi
-          ? '“Hey Siri, Hisaab” बोलें, फिर “chai 20” या “is mahine kitna kharcha hua”। Siri जोड़ देगा या जवाब देगा, और बताएगा क्या किया।'
-          : 'Say “Hey Siri, Hisaab”, then “chai 20” or “how much did I spend this month”. Siri adds it or answers, and says what it did.'}</p>
+          ? '“Hey Siri, Fold” बोलें, फिर “chai 20” या “is mahine kitna kharcha hua”। Siri जोड़ देगा या जवाब देगा, और बताएगा क्या किया।'
+          : 'Say “Hey Siri, Fold”, then “chai 20” or “how much did I spend this month”. Siri adds it or answers, and says what it did.'}</p>
         {offline && <p className="muted small">{hi ? 'सेट करने के लिए इंटरनेट चाहिए।' : 'Setting this up needs internet.'}</p>}
         {keys && keys.length > 0 && (
           <div className="list">

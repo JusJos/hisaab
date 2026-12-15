@@ -1,7 +1,7 @@
-# Hisaab: plan
+# Fold: plan
 
 Type or say "250 spent on rapido", "chai ke 210", "salary 50k aayi", "Rohan ko 4000 dene hain 20 ko" in Hindi or
-English. Hisaab files it under the right category, keeps cards, bills and money owed on a timeline, answers
+English. Fold files it under the right category, keeps cards, bills and money owed on a timeline, answers
 questions about your wallet with exact numbers, and works offline (syncs when back online). Sign in free with a
 passkey (Face ID, fingerprint or screen lock); phone number + OTP when an SMS provider is set up. Simple, light, fast.
 

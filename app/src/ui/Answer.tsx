@@ -2,6 +2,7 @@
  * (what, which days, which filters); lib/ask.ts computes it from the books on this phone. The card shows
  * the number and also what was understood (the days and filters), so a wrong reading is visible at once:
  * nothing here is generated text, every figure comes from the entries. */
+import { Amount } from './num'
 import { useCallback, useEffect, useState } from 'react'
 import type { ParseContext, Query } from '../core/hisaab'
 import type { Card, Entry } from '../data/books'
@@ -106,7 +107,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
     case 'list':
       return (
         <>
-          <p className="answer-big money">{rupees(r.paise)}</p>
+          <p className="answer-big"><Amount paise={r.paise} dust /></p>
           <p className="muted small">
             {r.count === 0 ? (hi ? 'कोई एंट्री नहीं' : 'No entries') : hi ? `${r.count} एंट्री` : `${r.count} ${r.count === 1 ? 'entry' : 'entries'}`}
           </p>
@@ -126,7 +127,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
     case 'average':
       return (
         <>
-          <p className="answer-big money">{rupees(r.per_day)}<span className="answer-unit">/{hi ? 'दिन' : 'day'}</span></p>
+          <p className="answer-big"><Amount paise={r.per_day} dust /><span className="answer-unit">/{hi ? 'दिन' : 'day'}</span></p>
           <p className="muted small">{rupees(r.paise)} ÷ {r.days} {hi ? 'दिन' : 'days'}</p>
         </>
       )
@@ -134,8 +135,8 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
       return (
         <>
           {r.top.length
-            ? <p className="answer-big">{categoryIcon(r.top[0][0])} {categoryLabel(r.top[0][0], lang)} <span className="money">{rupees(r.top[0][1])}</span></p>
-            : <p className="answer-big money">{rupees(0)}</p>}
+            ? <p className="answer-big">{categoryIcon(r.top[0][0])} {categoryLabel(r.top[0][0], lang)} <Amount paise={r.top[0][1]} dust /></p>
+            : <p className="answer-big"><Amount paise={0} dust /></p>}
           <Split rows={r.top} total={r.paise} lang={lang} />
         </>
       )
@@ -147,7 +148,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
         : `${rupees(Math.abs(diff))}${pct !== null ? ` (${pct}%)` : ''} ${diff > 0 ? (hi ? 'ज़्यादा' : 'more than') : (hi ? 'कम' : 'less than')}`
       return (
         <>
-          <p className="answer-big money">{rupees(r.paise)}</p>
+          <p className="answer-big"><Amount paise={r.paise} dust /></p>
           <p className={diff > 0 ? 'owe' : diff < 0 ? 'in' : 'muted'}>{hi ? `${before} से ${change}` : `${change} ${before}`}</p>
           <p className="muted small">{before}: {rupees(r.previous_paise)}</p>
         </>
@@ -160,7 +161,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
       const owe = Object.entries(all).filter(([a]) => a.startsWith('liability:card')).reduce((s, [, p]) => s + p, 0)
       return (
         <>
-          <p className={`answer-big money ${r.paise < 0 ? 'owe' : ''}`}>{rupees(r.paise)}</p>
+          <p className={`answer-big ${r.paise < 0 ? 'owe' : ''}`}><Amount paise={r.paise} dust /></p>
           {!q.account && (
             <p className="muted small">
               {hi ? 'बैंक' : 'Bank'} {rupees(bank)} · {hi ? 'नकद' : 'Cash'} {rupees(cash)}{owe !== 0 && ` · ${hi ? 'कार्ड' : 'Cards'} ${rupees(owe)}`}
@@ -173,7 +174,7 @@ function Body({ q, r, items, lang, people }: { q: Query; r: Result; items: Entry
     case 'due':
       return (
         <>
-          <p className="answer-big money">{rupees(r.paise)}</p>
+          <p className="answer-big"><Amount paise={r.paise} dust /></p>
           {r.items.length === 0 ? <p className="muted small">{hi ? 'कुछ बाक़ी नहीं' : 'Nothing due'}</p> : (
             <ul className="answer-list">
               {r.items.slice(0, 5).map((i) => (

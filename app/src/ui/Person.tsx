@@ -7,6 +7,7 @@ import { rupees } from '../lib/money'
 import { personInsight, type PersonEvent } from '../lib/person'
 import { useApp, useLive } from '../store'
 import { StepLine } from './charts'
+import { Amount } from './num'
 
 type Lang = 'en' | 'hi'
 
@@ -33,7 +34,7 @@ export function PersonCard({ person }: { person: string }) {
 
   return (
     <div className="person">
-      <p className={`answer-big money ${p > 0 ? 'in' : p < 0 ? 'owe' : ''}`}>{rupees(Math.abs(p))}</p>
+      <p className={`answer-big ${p > 0 ? 'in' : p < 0 ? 'owe' : ''}`}><Amount paise={Math.abs(p)} dust /></p>
       <p className="muted">
         {p > 0 ? (hi ? `${person} से लेने हैं` : `${person} owes you`)
           : p < 0 ? (hi ? `${person} को देने हैं` : `You owe ${person}`)
@@ -65,7 +66,7 @@ export function PersonCard({ person }: { person: string }) {
 
       {events.length > 1 && (
         <>
-          <p className="muted small chart-title">{hi ? `${person} के साथ बैलेंस (ऊपर: वो देंगे, नीचे: आप देंगे)` : `Balance with ${person} (above 0: they owe you, below: you owe)`}</p>
+          <p className="muted small chart-title">{hi ? 'समय के साथ' : 'Over time'}</p>
           <StepLine name={hi ? `${person} के साथ बैलेंस` : `Balance with ${person} over time`} today={now}
             tick={(d) => shortDate(d, lang)}
             points={events.map((e) => ({ key: e.id, date: e.date, value: e.balance,

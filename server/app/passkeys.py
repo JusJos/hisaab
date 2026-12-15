@@ -39,7 +39,7 @@ from .auth import RateLimiter, Session, open_session
 from .db import Database
 from .errors import BadRequest, NotFound, TooMany
 
-RP_NAME = "Hisaab"
+RP_NAME = "Fold"
 CHALLENGE_TTL = 300  # seconds a ticket lives in Redis
 TIMEOUT_MS = 180_000  # how long the phone's prompt waits
 MAX_PASSKEYS = 10

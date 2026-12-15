@@ -51,7 +51,7 @@ def test_the_sign_in_screen_offers_phone_codes_only_with_an_sms_sender(client, a
 def test_sign_up_with_a_passkey_needs_no_phone(client, conn):
     start = start_sign_up(client)
     options = start["options"]
-    assert options["rp"] == {"id": "localhost", "name": "Hisaab"}
+    assert options["rp"] == {"id": "localhost", "name": "Fold"}
     assert options["authenticatorSelection"]["residentKey"] == "required"  # sign in later without a username
     assert options["authenticatorSelection"]["userVerification"] == "required"  # Face ID / fingerprint / lock
     assert options["user"]["name"] == "Meher"

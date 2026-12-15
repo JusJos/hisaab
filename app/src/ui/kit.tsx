@@ -20,6 +20,21 @@ const paths: Record<string, string> = {
   ask: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
 }
 
+/** Fold's mark: the price tag from the first Fold, now with ₹ on it. The same drawing as public/icon.svg. */
+export function FoldMark({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 512 512" aria-hidden="true" className="foldmark">
+      <rect width="512" height="512" rx="112" fill="#1e3d2f" />
+      <path d="M276 88 312 32" stroke="#f5f1ea" strokeWidth="8" strokeLinecap="round" />
+      <path d="M204 88h103l77 76v184l-78 76H128V164z" fill="#f5f1ea" />
+      <path d="M306 424v-76h78z" fill="#d6cab2" />
+      <circle cx="256" cy="141" r="22" fill="#1e3d2f" />
+      <text x="256" y="352" textAnchor="middle" fontSize="150" fontWeight="700" fill="#1e3d2f"
+        fontFamily="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">₹</text>
+    </svg>
+  )
+}
+
 export function Icon({ name, size = 22 }: { name: keyof typeof paths | string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"

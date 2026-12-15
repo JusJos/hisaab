@@ -498,7 +498,7 @@ def push_test(request: Request, conn: psycopg.Connection = Depends(db), s: Sessi
     for r in rows:
         try:
             push.send(Subscription(r["endpoint"], r["p256dh"], r["auth"]),
-                      {"title": "Hisaab", "body": "Reminders are on ✓", "tag": "test", "url": "/#/me"})
+                      {"title": "Fold", "body": "Reminders are on ✓", "tag": "test", "url": "/#/me"})
             sent += 1
         except Gone:
             conn.execute("DELETE FROM push_subscriptions WHERE endpoint = %s", (r["endpoint"],))

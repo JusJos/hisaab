@@ -1,4 +1,4 @@
-# Hisaab: design
+# Fold: design
 
 How it is built and why. The plan with every step's results is in [PLAN.md](PLAN.md); the numbers are in
 [BENCHMARKS.md](BENCHMARKS.md).

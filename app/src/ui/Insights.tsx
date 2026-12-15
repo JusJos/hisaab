@@ -11,6 +11,8 @@ import { useApp, useLive, useT } from '../store'
 import { Columns, DataTable, HBars, type Col } from './charts'
 import { EntryList } from './Entries'
 import { Empty, Sheet } from './kit'
+import { Amount } from './num'
+import { CategoryCards } from './spend'
 
 type Lang = 'en' | 'hi'
 const LOCALE = { en: 'en-IN', hi: 'hi-IN' } as const
@@ -54,7 +56,7 @@ function Parts({ parts }: { parts: CategoryRow[] }) {
   )
 }
 
-function Section({ title, table, onTable, children }: { title: string; table?: boolean; onTable?: () => void; children: ReactNode }) {
+function Section({ title, table, onTable, bare, children }: { title: string; table?: boolean; onTable?: () => void; bare?: boolean; children: ReactNode }) {
   const lang = useApp((s) => s.lang)
   return (
     <section>
@@ -66,7 +68,7 @@ function Section({ title, table, onTable, children }: { title: string; table?: b
           </button>
         )}
       </h2>
-      <div className="panel">{children}</div>
+      {bare ? children : <div className="panel">{children}</div>}
     </section>
   )
 }
@@ -122,45 +124,41 @@ export function Insights() {
     <div className="page">
       {header}
 
-      <section className="summary">
-        <p className="muted">{hi ? 'ख़र्च' : 'Spent'} · {rangeLabel(p.from, to, lang)}</p>
-        <p className="big money">{rupees(data.spent)}</p>
-        {data.before > 0 ? (
-          <p className={`small ${diff > 0 ? 'owe' : diff < 0 ? 'in' : 'muted'}`}>
-            {diff === 0 ? (hi ? `${beforeLabel} जितना` : `Same as ${beforeLabel}`)
-              : `${diff > 0 ? '↑' : '↓'} ${rupees(Math.abs(diff))} ${diff > 0 ? (hi ? 'ज़्यादा' : 'more than') : (hi ? 'कम' : 'less than')} ${beforeLabel}${hi ? ' से' : ''}`}
-            <span className="muted"> ({rupees(data.before)})</span>
-          </p>
-        ) : null}
-        <div className="balances">
-          <div><span className="muted small">{hi ? 'आमदनी' : 'Received'}</span><span className="money in">{rupees(data.earned)}</span></div>
-          {data.earned > 0 && (
-            <div>
-              <span className="muted small">{saved >= 0 ? (hi ? 'बचत' : 'Saved') : (hi ? 'ज़्यादा ख़र्च' : 'Overspent')}</span>
-              <span className={`money ${saved < 0 ? 'owe' : ''}`}>{rupees(Math.abs(saved))}</span>
-              <span className="muted small">{Math.round((Math.abs(saved) / data.earned) * 100)}% {hi ? 'आमदनी का' : 'of income'}</span>
-            </div>
+      <section className="kpis-hero">
+        <div className="kpi kpi-main">
+          <span className="kpi-k">{hi ? 'ख़र्च' : 'Spent'} · {rangeLabel(p.from, to, lang)}</span>
+          <span className="kpi-v"><Amount key={`${pid}-spent`} paise={data.spent} dust /></span>
+          {data.before > 0 && (
+            <span className={`kpi-note ${diff > 0 ? 'owe' : diff < 0 ? 'in' : ''}`}>
+              {diff === 0 ? (hi ? 'पिछली बार जितना' : 'Same as before')
+                : `${diff > 0 ? '↑' : '↓'} ${rupees(Math.abs(diff))} ${diff > 0 ? (hi ? 'ज़्यादा' : 'more') : (hi ? 'कम' : 'less')} · ${beforeLabel}`}
+            </span>
           )}
-          <div><span className="muted small">{hi ? 'रोज़ औसत' : 'Per day'}</span><span className="money">{rupees(rupee(data.spent / data.days))}</span></div>
+        </div>
+        <div className="kpi">
+          <span className="kpi-k">{hi ? 'आमदनी' : 'Got'}</span>
+          <span className="kpi-v in"><Amount key={`${pid}-got`} paise={data.earned} dust /></span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-k">{saved >= 0 ? (hi ? 'बचत' : 'Saved') : (hi ? 'ज़्यादा ख़र्च' : 'Over')}</span>
+          <span className={`kpi-v ${saved < 0 ? 'owe' : ''}`}><Amount key={`${pid}-saved`} paise={Math.abs(saved)} dust /></span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-k">{hi ? 'रोज़' : 'A day'}</span>
+          <span className="kpi-v"><Amount key={`${pid}-day`} paise={rupee(data.spent / data.days)} dust /></span>
         </div>
       </section>
 
       {nothing ? <Empty>{hi ? 'इस अवधि में अभी कुछ नहीं। नीचे लिखकर जोड़ें।' : 'Nothing in this period yet. Add something below and it shows up here.'}</Empty> : (
         <>
           {data.categories.length > 0 && (
-            <Section title={hi ? 'कहाँ गया' : 'Where it went'} table={tables.cat} onTable={() => flip('cat')}>
+            <Section title={hi ? 'कहाँ गया' : 'Where it went'} table={tables.cat} onTable={() => flip('cat')} bare={!tables.cat}>
               {tables.cat ? (
                 <DataTable head={[t('category'), hi ? 'एंट्री' : 'Entries', '%', t('amount')]}
                   rows={data.categories.map((c) => [`${categoryIcon(c.category)} ${categoryLabel(c.category, lang)}`, c.count,
                     `${Math.round((c.paise / data.spent) * 100)}%`, rupees(c.paise)])} />
               ) : (
-                <HBars name={hi ? 'श्रेणी अनुसार ख़र्च' : 'Spent by category'}
-                  rows={data.categories.map((c) => ({
-                    key: c.category, paise: c.paise,
-                    label: <>{categoryIcon(c.category)} {categoryLabel(c.category, lang)}</>,
-                    sub: `${c.count}× · ${Math.round((c.paise / data.spent) * 100)}%`
-                      + (c.parts ? ` · ${c.parts.filter((x) => x.category !== c.category).map((x) => categoryLabel(x.category, lang)).join(', ')}` : ''),
-                  }))}
+                <CategoryCards rows={data.categories} total={data.spent} lang={lang}
                   onOpen={(c) => setOpen({ title: `${categoryIcon(c)} ${categoryLabel(c, lang)}`, category: c,
                     parts: data.categories.find((x) => x.category === c)?.parts })} />
               )}
@@ -176,6 +174,8 @@ export function Insights() {
             )}
           </Section>
 
+          <details className="more-views">
+            <summary>{hi ? 'और देखें' : 'More'}</summary>
           {data.notes.length > 0 && (
             <Section title={hi ? 'सबसे ज़्यादा बार' : 'Most often'}>
               <ul className="answer-list">
@@ -211,6 +211,7 @@ export function Insights() {
               )}
             </Section>
           )}
+          </details>
         </>
       )}
 

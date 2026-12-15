@@ -79,8 +79,8 @@ export function Reminders() {
           ? 'बिल, कार्ड और उधार की तारीख़ से एक दिन पहले और उस दिन सुबह 9 बजे सूचना।'
           : 'A notification at 9 am the day before and on the day a bill, card or loan is due.'}</p>
         {can === 'install-first' && <p className="notice">{hi
-          ? 'iPhone पर: Safari में शेयर → “होम स्क्रीन में जोड़ें”, फिर होम स्क्रीन से हिसाब खोलकर यहाँ चालू करें।'
-          : 'On iPhone: in Safari tap Share → “Add to Home Screen”, open Hisaab from the Home Screen, then turn this on.'}</p>}
+          ? 'iPhone पर: Safari में शेयर → “होम स्क्रीन में जोड़ें”, फिर होम स्क्रीन से Fold खोलकर यहाँ चालू करें।'
+          : 'On iPhone: in Safari tap Share → “Add to Home Screen”, open Fold from the Home Screen, then turn this on.'}</p>}
         {can === 'no' && <p className="muted small">{hi ? 'यह ब्राउज़र सूचनाएँ नहीं भेज सकता।' : 'This browser can’t receive reminders.'}</p>}
         {can === 'yes' && on !== null && (
           on

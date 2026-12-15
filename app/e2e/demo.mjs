@@ -1,6 +1,6 @@
 // The portfolio demo build (npm run build:demo): opens with made-up books and no sign-in, reads and answers like the
 // real app, and never calls the server. Also opens it the way a visitor does, from the portfolio's Projects window.
-// node e2e/demo.mjs <site url, the demo at /hisaab/> <screenshot dir>
+// node e2e/demo.mjs <site url, the demo at /fold/> <screenshot dir>
 import { chromium } from 'playwright-core'
 
 const [base = 'http://localhost:8092', out = '.'] = process.argv.slice(2)
@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => {
 }
 
 try {
-  await page.goto(`${base}/hisaab/`)
+  await page.goto(`${base}/fold/`)
   await page.locator('.sync').waitFor({ timeout: 15000 })
   check('opens without signing in, marked as a demo', /demo/i.test(await page.locator('.sync').innerText()))
   await page.waitForTimeout(800)
@@ -41,7 +41,7 @@ try {
   await page.waitForTimeout(600)
   check('a question about Food is answered', /₹[\d,]+/.test(await page.locator('.answer').innerText()))
   await bar.fill('')
-  await page.goto(`${base}/hisaab/#/me`)
+  await page.goto(`${base}/fold/#/me`)
   await page.waitForTimeout(800)
   const me = await page.locator('.main').innerText()
   check('no sign out, passkeys or reminders in the demo', !/Sign out|Passkeys|Reminders/i.test(me), me.slice(0, 200))
@@ -52,11 +52,11 @@ try {
   desk.on('pageerror', (e) => logs.push(`portfolio pageerror: ${e.message}`))
   await desk.goto(`${base}/`)
   await desk.locator('[data-open="projects"]').first().click()
-  await desk.locator('[data-open="hisaab"]').click()
-  const frame = desk.frameLocator('iframe[title="Hisaab demo"]')
+  check('the portfolio shows Fold, the money app', /Fold[\s\S]*money tracker/.test(await desk.locator('body').innerText()))
+  await desk.locator('[data-open="fold"]').click()
+  const frame = desk.frameLocator('iframe[title="Fold demo"]')
   await frame.locator('.sync').waitFor({ timeout: 15000 })
   check('the portfolio opens the demo in its window', true)
-  check('no Fold card on the portfolio', !(await desk.locator('body').innerText()).includes('Fold'))
   await desk.waitForTimeout(800)
   await desk.screenshot({ path: `${out}/demo-04-portfolio.png` })
 } catch (e) {

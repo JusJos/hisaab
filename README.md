@@ -1,15 +1,15 @@
-# Hisaab
+# Fold
 
 Track money by typing or saying it the way you'd say it, in Hindi, English or both:
 "250 spent on rapido", "kal petrol 500 aur chai 20", "salary 50k aayi", "Rohan ko 4000 dene hain 20 ko".
-Hisaab reads the amount, the category, the day and the person, shows it before saving, and works offline.
+Fold reads the amount, the category, the day and the person, shows it before saving, and works offline.
 Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from your own entries.
 
 <p>
   <img src="docs/screenshots/preview.png" width="200" alt="Typing 'kal petrol 500 aur chai 20' shows two entries, highlighted in the text, before saving">
-  <img src="docs/screenshots/home.png" width="200" alt="Home: spent this month, bank and cash, safe to spend, bills coming up">
-  <img src="docs/screenshots/ask.png" width="200" alt="Asking 'food pe kitna gaya is mahine' answers ₹850 from 5 entries, with the period and filter shown">
-  <img src="docs/screenshots/timeline.png" width="200" alt="Coming up: a bill and money owed, with due days">
+  <img src="docs/screenshots/home.png" width="200" alt="Home: this month's spending in big type, bank, cash and cards as labels, what is safe to spend a day, and where the money went as things on the page, each labelled with its total">
+  <img src="docs/screenshots/ask.png" width="200" alt="Asking 'food pe kitna gaya is mahine' answers ₹800 from 4 entries, with the period and the category shown">
+  <img src="docs/screenshots/timeline.png" width="200" alt="Coming up: money to receive and a card bill, with when each is due">
 </p>
 
 ## What it does
@@ -31,7 +31,7 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
   balance over time.
 - **Insights.** Categories, day by day with the average, weekdays, last 6 months, most frequent items; every
   chart has a table view and a tap shows the entries behind it.
-- **Siri.** "Hey Siri, Hisaab" → "chai 20" or "bank me kitna hai", through an iPhone Shortcut with a key
+- **Siri.** "Hey Siri, Fold" → "chai 20" or "bank me kitna hai", through an iPhone Shortcut with a key
   that can only add and ask.
 - **Free sign-in with passkeys.** Face ID, a fingerprint or the screen lock: no SMS bill, no password,
   nothing to phish. A one-time recovery code covers a lost phone. Phone number + OTP is built in too, and
@@ -39,10 +39,9 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 
 <p>
   <img src="docs/screenshots/signin.png" width="200" alt="Sign-in: Sign in with passkey (Face ID, fingerprint or screen lock), create account, or use a recovery code">
-  <img src="docs/screenshots/insights.png" width="200" alt="Insights: spent, received, saved; categories as bars; day by day columns with an average line; weekdays; six months">
+  <img src="docs/screenshots/insights.png" width="200" alt="Insights: spent, got, saved and spent a day; categories as coloured cards with one dot per spend; day by day with the average; six months">
   <img src="docs/screenshots/compare.png" width="200" alt="Asking 'compare with last month'">
   <img src="docs/screenshots/insights-tooltip.png" width="200" alt="Tapping a day shows its total">
-  <img src="docs/screenshots/after-siri.png" width="200" alt="An entry and a reminder added through Siri, synced to the phone">
 </p>
 
 ## How it's built
@@ -65,6 +64,8 @@ server, with lost replies and repeated requests, that must end with identical bo
 push 570 entries/s and pull 21,500 rows/s on a laptop; questions over 5,000 entries answered in 13 ms (p50).
 
 ## Run it
+
+Fold was built under the name Hisaab, so the code, the database and the settings (`HISAAB_*`) still use it.
 
 With Docker:
 

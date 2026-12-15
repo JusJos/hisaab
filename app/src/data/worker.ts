@@ -19,7 +19,7 @@ const ready: Promise<{ engine: SqliteEngine; persistent: boolean }> = (async () 
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'hisaab' })
     return { engine: new SqliteEngine(new pool.OpfsSAHPoolDb('/hisaab.sqlite3') as unknown as Oo1Db), persistent: true }
   } catch (e) {
-    console.warn('Hisaab: no persistent storage here, using memory', e)
+    console.warn('Fold: no persistent storage here, using memory', e)
     return { engine: new SqliteEngine(new sqlite3.oo1.DB(':memory:', 'c') as unknown as Oo1Db), persistent: false }
   }
 })()

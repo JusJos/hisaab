@@ -77,7 +77,7 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
 
     if settings.log_dir:
         log_to(settings.log_dir)
-    app = FastAPI(title="Hisaab", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(title="Fold", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.include_router(router)
 
     @app.exception_handler(AppError)

@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, Offline } from '../api'
 import { createPasskey, passkeyTrouble, passkeysWork, signWithPasskey, type Json } from '../lib/passkey'
 import { setLang, signedIn, toast, useApp, useT } from '../store'
-import { Copy } from './kit'
+import { Copy, FoldMark } from './kit'
 
 export function deviceName(): string {
   const ua = navigator.userAgent
@@ -133,7 +133,7 @@ export function SignIn() {
   return (
     <main className="signin">
       <div className="signin-brand">
-        <div className="logo" aria-hidden="true">₹</div>
+        <span className="logo"><FoldMark size={76} /></span>
         <h1>{t('appName')}</h1>
         <p>{t('tagline')}</p>
       </div>

@@ -7,13 +7,13 @@
     "core": "node scripts/copy-core.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:demo": "tsc --noEmit && vite build --mode demo --base /hisaab/ --outDir dist-demo",
+    "build:demo": "tsc --noEmit && vite build --mode demo --base /fold/ --outDir dist-demo",
     "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -4,7 +4,7 @@ import { store, useApp, useT } from '../store'
 import { Composer } from './Composer'
 import { Home } from './Home'
 import { Insights } from './Insights'
-import { Icon } from './kit'
+import { FoldMark, Icon } from './kit'
 import { Me } from './Me'
 import { SignIn } from './SignIn'
 import { Timeline } from './Timeline'
@@ -72,11 +72,11 @@ function Shell() {
 export function App() {
   const phase = useApp((s) => s.phase)
   const error = useApp((s) => s.error)
-  if (phase === 'loading') return <div className="splash" aria-busy="true"><div className="logo">₹</div></div>
+  if (phase === 'loading') return <div className="splash" aria-busy="true"><span className="logo"><FoldMark size={76} /></span></div>
   if (phase === 'failed') {
     return (
       <div className="splash">
-        <p className="error">Hisaab couldn’t start: {error}</p>
+        <p className="error">Fold couldn’t start: {error}</p>
         <button className="secondary" onClick={() => location.reload()}>Reload</button>
       </div>
     )
