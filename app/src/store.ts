@@ -5,6 +5,7 @@ import { api, ApiError, type Me } from './api'
 import { core } from './core/hisaab'
 import { Books } from './data/books'
 import { WorkerDb } from './data/workerDb'
+import { DEMO, DEMO_ME, seedDemo } from './demo'
 import { setCategoryBook } from './lib/categories'
 import { translate, type Key, type Lang } from './lib/i18n'
 import { SyncEngine, type SyncState } from './sync/engine'
@@ -113,6 +114,11 @@ export async function boot(): Promise<void> {
     setCategoryBook(opened.cats)  // first, so every screen sees the new names when it re-reads
     opened.subscribe(() => setCategoryBook(opened.cats))
     store.set({ persistent: db.persistent })
+    if (DEMO) {
+      await seedDemo(opened)
+      store.set({ phase: 'ready', me: DEMO_ME })
+      return
+    }
     const cached = books.meta('me')
     if (books.meta('user_id') && cached) {
       const me = JSON.parse(cached) as Me

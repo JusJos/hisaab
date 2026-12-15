@@ -13,6 +13,8 @@ const scope = self as unknown as {
 
 const ready: Promise<{ engine: SqliteEngine; persistent: boolean }> = (async () => {
   const sqlite3 = await sqlite3InitModule()
+  // the portfolio demo starts fresh on every visit
+  if (import.meta.env.VITE_DEMO === '1') return { engine: new SqliteEngine(new sqlite3.oo1.DB(':memory:', 'c') as unknown as Oo1Db), persistent: true }
   try {
     const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'hisaab' })
     return { engine: new SqliteEngine(new pool.OpfsSAHPoolDb('/hisaab.sqlite3') as unknown as Oo1Db), persistent: true }

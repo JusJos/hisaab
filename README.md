@@ -98,6 +98,9 @@ running server started with `HISAAB_SMS=test`). End to end in Chrome, with a vir
 `node app/e2e/passkey.mjs`, `look.mjs` and `siri.mjs`. The WebAssembly build needs Emscripten: `emcmake cmake -S core -B core/build-wasm && cmake
 --build core/build-wasm && cd app && npm run core`.
 
+Demo: `cd app && npm run build:demo` builds the app into `app/dist-demo` for jusjos.com/hisaab: no sign-in, made-up
+books typed through the real parser on every visit, kept in memory, and no server calls (`node app/e2e/demo.mjs <site>`).
+
 ## Siri
 
 In the app, Me → Set up Siri makes a key and shows the Shortcut steps: Dictate Text → Get Contents of URL

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Me as MeData } from '../api'
 import type { Card } from '../data/books'
+import { DEMO } from '../demo'
 import { categoryIcon, categoryLabel } from '../lib/categories'
 import { parseRupees, rupeesInput } from '../lib/money'
 import { getBooks, refreshMe, setLang, signOut, store, toast, useApp, useLive, useT } from '../store'
@@ -73,6 +74,7 @@ export function Me() {
 
   async function saveName() {
     if (name === me?.name) return
+    if (DEMO) return store.set({ me: me && { ...me, name } })
     try {
       await api.patch('/api/me', { name })
       await refreshMe()
@@ -83,7 +85,7 @@ export function Me() {
 
   async function changeLang(l: 'en' | 'hi') {
     setLang(l)
-    api.patch('/api/me', { lang: l }).catch(() => undefined)
+    if (!DEMO) api.patch('/api/me', { lang: l }).catch(() => undefined)
   }
 
   async function removeDevice(d: MeData['devices'][number]) {
@@ -129,8 +131,8 @@ export function Me() {
         )}
       </section>
 
-      <Reminders />
-      <QuickAdd />
+      {!DEMO && <Reminders />}
+      {!DEMO && <QuickAdd />}
 
       <Categories />
 
@@ -149,9 +151,9 @@ export function Me() {
         )}
       </section>
 
-      <Passkeys />
+      {!DEMO && <Passkeys />}
 
-      {me && (
+      {me && !DEMO && (
         <section>
           <h2 className="section-head"><span>{t('devices')}</span></h2>
           <div className="card-list">
@@ -167,7 +169,7 @@ export function Me() {
         </section>
       )}
 
-      <button className="secondary wide signout" onClick={out}>{t('signOut')}</button>
+      {DEMO ? <p className="muted small center">{t('demoNote')}</p> : <button className="secondary wide signout" onClick={out}>{t('signOut')}</button>}
       <p className="muted small center">{store.state.persistent ? '' : t('notPersistent')}</p>
       {editing && <CardSheet card={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>

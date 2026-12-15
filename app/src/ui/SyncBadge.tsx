@@ -1,3 +1,4 @@
+import { DEMO } from '../demo'
 import { getEngine, useApp, useT } from '../store'
 
 /** One honest line about where your data is: on this phone, on its way, or synced. */
@@ -5,6 +6,7 @@ export function SyncBadge() {
   const t = useT()
   const sync = useApp((s) => s.sync)
   const persistent = useApp((s) => s.persistent)
+  if (DEMO) return <span className="sync ok" title={t('demoNote')}><span className="dot" aria-hidden="true" /><span>{t('demo')}</span></span>
   const label = sync.status === 'syncing' ? t('syncing')
     : sync.status === 'offline' ? t('offline')
     : sync.status === 'signed-out' ? t('signedOutSync')
