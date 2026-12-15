@@ -19,8 +19,10 @@ RUN npm run build
 
 # 3. The server
 FROM python:3.12-slim-trixie
-RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 hisaab
+# postgresql-client: pg_dump for the daily backups (Debian trixie's is version 17, like the database)
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 postgresql-client \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 hisaab && mkdir /backups && chown hisaab /backups
 WORKDIR /hisaab
 COPY server/requirements.txt server/requirements.txt
 RUN pip install --no-cache-dir -r server/requirements.txt

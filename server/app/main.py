@@ -1,7 +1,11 @@
 """The Hisaab API: python -m uvicorn app.main:app (from server/)."""
 from __future__ import annotations
 
+import logging
+import secrets
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 import psycopg
 import redis
@@ -11,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .api import router
 from .auth import AuthService, ConsoleSms, RateLimiter, SmsSender, TestSms
+from .backup import BackupScheduler
 from .clock import HybridClock
 from .config import Settings
 from .core import Core
@@ -20,6 +25,19 @@ from .passkeys import PasskeyService
 from .reminders import PushSender, Scheduler, WebPush
 
 MAX_BODY = 2 * 1024 * 1024
+log = logging.getLogger("hisaab")
+
+
+def log_to(folder: Path) -> None:
+    """hisaab.log in folder: 1 MB a file, 5 old files kept. Errors carry the reference the app showed."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = str((folder / "hisaab.log").resolve())
+    if any(getattr(h, "baseFilename", None) == path for h in log.handlers):
+        return
+    handler = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=5, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
 
 
 def create_app(settings: Settings | None = None, sms: SmsSender | None = None, push: PushSender | None = None) -> FastAPI:
@@ -43,14 +61,22 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
         if app.state.push and settings.reminders:
             scheduler = Scheduler(app.state.db, app.state.push, app.state.redis)
             scheduler.start()
+        backups = None
+        if settings.backup_dir:
+            backups = BackupScheduler(settings.database_url, settings.backup_dir, app.state.redis)
+            backups.start()
         try:
             yield
         finally:
             if scheduler:
                 scheduler.stop()
+            if backups:
+                backups.stop()
             app.state.db.close()
             app.state.redis.close()
 
+    if settings.log_dir:
+        log_to(settings.log_dir)
     app = FastAPI(title="Hisaab", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.include_router(router)
 
@@ -68,6 +94,14 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
     @app.exception_handler(psycopg.errors.CheckViolation)
     async def check_violation(_: Request, e: psycopg.errors.CheckViolation) -> JSONResponse:
         return JSONResponse({"error": "invalid", "message": "That breaks a rule of the books"}, status_code=422)
+
+    @app.exception_handler(Exception)
+    async def crashed(request: Request, e: Exception) -> JSONResponse:
+        """A bug, not the user's fault: a short reference on screen, the details (never the body) in the log."""
+        ref = secrets.token_hex(3)
+        log.error("server error %s on %s %s", ref, request.method, request.url.path, exc_info=e)
+        return JSONResponse({"error": "server_error", "message": f"Something went wrong on the server (ref {ref})"},
+                            status_code=500)
 
     @app.get("/health")
     def health() -> dict:

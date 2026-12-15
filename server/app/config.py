@@ -32,6 +32,8 @@ class Settings:
     session_days: int = 180
     push: str = "web"  # web: real web push (VAPID); off: no reminders
     reminders: bool = True  # run the reminder scheduler in this process
+    backup_dir: Path | None = None  # daily pg_dump backups go here (see backup.py); None: no backups
+    log_dir: Path | None = None  # hisaab.log (errors with their reference, backups) goes here; None: stderr only
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -49,4 +51,6 @@ class Settings:
             web_dist=Path(env("HISAAB_WEB_DIST", str(cls.web_dist))),
             push=env("HISAAB_PUSH", "web"),
             reminders=env("HISAAB_REMINDERS", "1") == "1",
+            backup_dir=Path(env("HISAAB_BACKUP_DIR")) if env("HISAAB_BACKUP_DIR") else None,
+            log_dir=Path(env("HISAAB_LOG_DIR")) if env("HISAAB_LOG_DIR") else None,
         )

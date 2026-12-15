@@ -144,6 +144,17 @@ inserting `(user, item, day)` into `reminders_sent` before sending, so it goes o
 run. Web push uses VAPID keys kept in the database; subscriptions the push service calls gone are removed.
 On iPhone, web push works for apps added to the Home Screen (iOS 16.4+), and the app explains that.
 
+## Backups and errors
+
+- **Backups.** With `HISAAB_BACKUP_DIR` set, the server makes a `pg_dump` (custom format) once a day and keeps
+  the newest 14; `python -m app.backup` makes one on demand. A dump is written under a temporary name and
+  renamed when complete, so a failed dump never looks like a backup. The password reaches `pg_dump` in its
+  environment, not on its command line. A test restores a dump into an empty database and checks the row
+  counts and that the books still balance (it runs where `pg_dump` matches the server's version).
+- **Errors.** A bug answers with a short reference ("Something went wrong on the server (ref 3f9a1c)") and
+  logs the reference, the path and the traceback, never the request body (which holds what people typed).
+  `HISAAB_LOG_DIR` sends the log to a rotating file.
+
 ## Storage
 
 | | Phone | Server |

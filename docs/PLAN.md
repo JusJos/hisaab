@@ -210,3 +210,10 @@ saved so one tap fixes it. Answers to questions are computed from your entries, 
   sign up, sign out and back in, lose the phone, recover with the code, add a passkey on the new phone,
   remove the lost one, old code refused.
 - Tests: server 186, app 93.
+
+### Ready for personal use
+- Daily database backups (`server/app/backup.py`, newest 14 kept, restore tested) and server errors with a
+  reference shown in the app and the details in a log file.
+- Running on the development laptop for the owner: its own database (`hisaab_live`, apart from test data),
+  started from a desktop shortcut. Hosting on jusjos.com comes later, with the other projects.
+- Tests: server 192, app 93.

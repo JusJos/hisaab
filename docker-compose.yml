@@ -1,6 +1,6 @@
 # Runs Hisaab locally: PostgreSQL, Redis and the app on http://localhost:8000.
 #   HISAAB_SECRET=$(openssl rand -hex 32) docker compose up --build
-# Sign-in codes are shown in the app (test mode): there is no SMS provider yet.
+# Sign in with a passkey (free). The database is backed up daily into the backups volume (newest 14 kept).
 services:
   db:
     image: postgres:17
@@ -27,9 +27,12 @@ services:
       # Sign-in is with passkeys, which browsers allow on https:// and on localhost. On a domain, also set
       # HISAAB_RP_ID (the domain) and HISAAB_ORIGINS (https://the-domain). Phone codes: HISAAB_SMS (off by default).
       HISAAB_SECURE_COOKIES: "0"  # "1" behind HTTPS
+      HISAAB_BACKUP_DIR: /backups
+    volumes: [backups:/backups]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
 
 volumes:
   db:
+  backups:

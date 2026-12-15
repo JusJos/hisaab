@@ -53,7 +53,7 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 The design, the sync protocol and the security choices are in [docs/DESIGN.md](docs/DESIGN.md); the plan
 with each step's results is in [docs/PLAN.md](docs/PLAN.md).
 
-**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 186,
+**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 192,
 app 93. The app's tests include a simulation of several phones going offline and online against the real
 server, with lost replies and repeated requests, that must end with identical books on every device.
 
@@ -68,7 +68,8 @@ With Docker:
 HISAAB_SECRET=$(openssl rand -hex 32) docker compose up --build
 ```
 
-Then open http://localhost:8000 and create an account with a passkey. Use `localhost`, not `127.0.0.1`:
+Then open http://localhost:8000 and create an account with a passkey. The database is backed up once a day into
+the `backups` volume (newest 14 kept). Use `localhost`, not `127.0.0.1`:
 browsers allow passkeys only on `https://` addresses and on `localhost`.
 
 Without Docker (what development used): build the core, then start the server and the app.
@@ -81,6 +82,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 HISAAB_DATABASE_URL=postgresql://postgres:<password>@localhost:5432/hisaab \
 HISAAB_SECRET=dev-only-secret .venv/bin/python -m uvicorn app.main:app --port 8000
 # add HISAAB_SMS=test to also offer phone sign-in, with the code shown on screen (development only)
+# add HISAAB_BACKUP_DIR=backups for a daily pg_dump (python -m app.backup makes one now) and HISAAB_LOG_DIR=logs
 
 cd app && npm ci && npm run dev      # http://localhost:5173, the API is proxied to :8000
 ```
