@@ -1,5 +1,6 @@
 // The portfolio demo build (npm run build:demo): opens with made-up books and no sign-in, reads and answers like the
-// real app, and never calls the server. Also opens it the way a visitor does, from the portfolio's Projects window.
+// real app, never calls the server, and links to the real app. Also opens it the way a visitor does, from the
+// portfolio's Projects window (Live demo opens a new tab).
 // node e2e/demo.mjs <site url, the demo at /fold/> <screenshot dir>
 import { chromium } from 'playwright-core'
 
@@ -22,6 +23,10 @@ try {
   await page.goto(`${base}/fold/`)
   await page.locator('.sync').waitFor({ timeout: 15000 })
   check('opens without signing in, marked as a demo', /demo/i.test(await page.locator('.sync').innerText()))
+  const cta = page.locator('.demo-cta')
+  check('a highlighted link opens the real app in a new tab',
+    (await cta.getAttribute('href')) === 'https://fold.jusjos.com' && (await cta.getAttribute('target')) === '_blank',
+    `${await cta.getAttribute('href')} ${await cta.getAttribute('target')}`)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${out}/demo-01-home.png` })
   const bar = page.getByPlaceholder(/chai 20/)
@@ -45,6 +50,7 @@ try {
   await page.waitForTimeout(800)
   const me = await page.locator('.main').innerText()
   check('no sign out, passkeys or reminders in the demo', !/Sign out|Passkeys|Reminders/i.test(me), me.slice(0, 200))
+  check('Me also links to the real app', (await page.locator('.main .demo-cta').count()) === 1)
   check('never calls the server', api.length === 0, api.join(' '))
 
   // as a visitor: the portfolio, Projects, Live demo
@@ -53,12 +59,13 @@ try {
   await desk.goto(`${base}/`)
   await desk.locator('[data-open="projects"]').first().click()
   check('the portfolio shows Fold, the money app', /Fold[\s\S]*money tracker/.test(await desk.locator('body').innerText()))
-  await desk.locator('[data-open="fold"]').click()
-  const frame = desk.frameLocator('iframe[title="Fold demo"]')
-  await frame.locator('.sync').waitFor({ timeout: 15000 })
-  check('the portfolio opens the demo in its window', true)
-  await desk.waitForTimeout(800)
+  const fold = desk.locator('.card', { hasText: 'Fold' }).first()
+  check('the Fold card links to the real app', (await fold.locator('a', { hasText: 'Real app' }).getAttribute('href')) === 'https://fold.jusjos.com')
   await desk.screenshot({ path: `${out}/demo-04-portfolio.png` })
+  const [tab] = await Promise.all([desk.context().waitForEvent('page'), fold.locator('a', { hasText: 'Live demo' }).click()])
+  tab.on('pageerror', (e) => logs.push(`demo tab pageerror: ${e.message}`))
+  await tab.locator('.sync').waitFor({ timeout: 15000 })
+  check('Live demo opens the demo in a new tab', tab.url().endsWith('/fold/'), tab.url())
 } catch (e) {
   check('ran to the end', false, e.message)
 }

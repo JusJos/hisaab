@@ -7,6 +7,8 @@ import { addDays, today } from './lib/dates'
 import { entryValues, missing, planValues, toDraft } from './lib/drafts'
 
 export const DEMO = import.meta.env.VITE_DEMO === '1'
+/** Where the real app runs; the demo links to it. */
+export const APP_URL = 'https://fold.jusjos.com'
 
 export const DEMO_ME: Me = {
   id: 'd0000000-0000-4000-8000-000000000001', phone: null, name: 'Asha', passkeys: 0, has_recovery_code: false,

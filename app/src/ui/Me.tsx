@@ -7,6 +7,7 @@ import { parseRupees, rupeesInput } from '../lib/money'
 import { getBooks, refreshMe, setLang, signOut, store, toast, useApp, useLive, useT } from '../store'
 import { Empty, Icon, Sheet } from './kit'
 import { Categories } from './Categories'
+import { DemoCta } from './DemoCta'
 import { Passkeys } from './Passkeys'
 import { QuickAdd } from './QuickAdd'
 import { Reminders } from './Reminders'
@@ -169,7 +170,7 @@ export function Me() {
         </section>
       )}
 
-      {DEMO ? <p className="muted small center">{t('demoNote')}</p> : <button className="secondary wide signout" onClick={out}>{t('signOut')}</button>}
+      {DEMO ? <><DemoCta /><p className="muted small center">{t('demoNote')}</p></> : <button className="secondary wide signout" onClick={out}>{t('signOut')}</button>}
       <p className="muted small center">{store.state.persistent ? '' : t('notPersistent')}</p>
       {editing && <CardSheet card={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>

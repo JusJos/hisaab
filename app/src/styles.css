@@ -161,6 +161,15 @@ a { color: inherit; }
 .empty { color: var(--ink-2); background: var(--surface); border: 1px dashed var(--ink-3); border-radius: var(--radius); padding: 18px; font-size: 15px; }
 .panel { background: var(--surface); border: 1px solid var(--ink); border-radius: var(--radius); padding: 16px; display: grid; gap: 14px; }
 .signout { margin-top: 8px; color: var(--bad); border-color: var(--bad); }
+/* portfolio demo only: the way to the real app */
+.demo-cta {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px;
+  background: var(--forest); color: var(--cream); border-radius: var(--radius); text-decoration: none; font: 500 15px var(--font);
+  box-shadow: 0 2px 0 rgba(20, 24, 20, .22), 0 8px 18px rgba(30, 61, 47, .18); transition: transform .2s var(--ease);
+}
+.demo-cta b { font: 600 12px var(--mono); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.demo-cta:hover { transform: translateY(-1px); }
+.demo-cta:hover b { text-decoration: underline; }
 
 .sync {
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ink); background: var(--surface); border-radius: var(--radius-s);

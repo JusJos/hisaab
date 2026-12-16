@@ -11,6 +11,7 @@ import { EntryList } from './Entries'
 import { Empty, FoldMark } from './kit'
 import { Amount } from './num'
 import { SpendMap } from './spend'
+import { DemoCta } from './DemoCta'
 import { SyncBadge } from './SyncBadge'
 import { UpcomingRow } from './Timeline'
 
@@ -43,6 +44,7 @@ export function Home() {
 
   return (
     <div className="page">
+      <DemoCta />
       <header className="top">
         <a className="brand" href="#/home"><FoldMark /><span>{t('appName')}</span></a>
         <SyncBadge />
