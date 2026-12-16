@@ -61,6 +61,15 @@ function place(items: Spend[], width: number) {
   return { placed, top, base, height }
 }
 
+/** Where a label starts, so its line drops straight onto its thing when there is room. With two labels on a side,
+ * the one nearer the things reaches left from its thing and the farther one right, so the farther line never
+ * crosses the nearer label; a label on its own reaches toward the middle. */
+function tagLeft(p: Placed, tw: number, width: number, pair: boolean) {
+  const cx = p.x + (p.size * 1.15) / 2
+  const reachLeft = pair ? !p.right : p.right
+  return Math.max(0, Math.min(width - tw, reachLeft ? cx + 20 - tw : cx - 20))
+}
+
 export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
   const stage = useRef<HTMLDivElement>(null)
   const tags = useRef<Record<string, HTMLDivElement | null>>({})
@@ -86,6 +95,7 @@ export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
 
   if (!items.length) return null
   const { placed, base, height } = place(items, width)
+  const pair = (p: Placed) => placed.filter((q) => q.above === p.above).length === 2
 
   return (
     <div className="spendmap" ref={stage} style={{ height }} role="img"
@@ -106,8 +116,8 @@ export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
           if (!tw) return null
           const box = p.size * 1.15
           const cx = p.x + box / 2
-          const tagLeft = p.right ? width - tw : 0
-          const ax = Math.min(tagLeft + tw - 10, Math.max(tagLeft + 10, cx))
+          const left = tagLeft(p, tw, width, pair(p))
+          const ax = Math.min(left + tw - 10, Math.max(left + 10, cx))
           const ay = p.above ? p.row * ROW + 28 : base + 18 + p.row * ROW
           const dy = p.above ? base - box + box * 0.32 : base - box * 0.3
           return (
@@ -118,14 +128,20 @@ export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
           )
         })}
       </svg>
-      {placed.map((p, n) => (
-        <div key={p.s.id} ref={(el) => { tags.current[p.s.id] = el }} className="tag"
-          style={{ top: p.above ? p.row * ROW : base + 18 + p.row * ROW, [p.right ? 'right' : 'left']: 0, '--i': n } as CSSProperties}>
-          <span className="tag-box tag-ico">{categoryIcon(p.s.id)}</span>
-          <span className="tag-box tag-k">{categoryLabel(p.s.id, lang)}</span>
-          <span className="tag-box tag-v">{rupees(p.s.paise)}</span>
-        </div>
-      ))}
+      {placed.map((p, n) => {
+        const tw = tagSize[p.s.id]
+        const style = { top: p.above ? p.row * ROW : base + 18 + p.row * ROW, '--i': n } as CSSProperties
+        // until its width is known (measured before the first paint) a label sits at its edge
+        if (tw) style.left = tagLeft(p, tw, width, pair(p))
+        else style[p.right ? 'right' : 'left'] = 0
+        return (
+          <div key={p.s.id} ref={(el) => { tags.current[p.s.id] = el }} className="tag" style={style}>
+            <span className="tag-box tag-ico">{categoryIcon(p.s.id)}</span>
+            <span className="tag-box tag-k">{categoryLabel(p.s.id, lang)}</span>
+            <span className="tag-box tag-v">{rupees(p.s.paise)}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }
