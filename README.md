@@ -56,8 +56,8 @@ Ask it "food pe kitna gaya is mahine?" and it answers with exact numbers from yo
 The design, the sync protocol and the security choices are in [docs/DESIGN.md](docs/DESIGN.md); the plan
 with each step's results is in [docs/PLAN.md](docs/PLAN.md).
 
-**Tests:** C++ 34 tests (2,393 checks, including fuzzing; also run under ASan and UBSan in CI), server 192,
-app 93. The app's tests include a simulation of several phones going offline and online against the real
+**Tests:** C++ 38 tests (2,438 checks, including fuzzing; also run under ASan and UBSan in CI), server 220,
+app 103. The app's tests include a simulation of several phones going offline and online against the real
 server, with lost replies and repeated requests, that must end with identical books on every device.
 
 **Speed** ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)): 12 µs a sentence natively, 18 µs in WebAssembly; sync
