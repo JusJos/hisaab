@@ -208,7 +208,11 @@ TEST(parsing_is_fast) {
         }
     const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / n;
     std::cout << "      " << us << " us per sentence\n";
+#ifdef HISAAB_SANITIZED
+    CHECK(n > 0);  // a Debug build under ASan + UBSan: the time measures the sanitizers, so only finishing counts
+#else
     CHECK(us < 500);
+#endif
 }
 
 // Your own categories: words you give a category ("zomato" → Food › Zomato, "sutta" → Cigarettes) beat the

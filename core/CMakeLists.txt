@@ -20,6 +20,7 @@ target_compile_options(hisaab_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow)
 if(HISAAB_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
+  add_compile_definitions(HISAAB_SANITIZED=1)  # tests skip their speed limits: the time would measure the sanitizers
   target_compile_options(hisaab_core PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
 endif()
 
