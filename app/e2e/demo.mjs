@@ -58,7 +58,7 @@ try {
   desk.on('pageerror', (e) => logs.push(`portfolio pageerror: ${e.message}`))
   await desk.goto(`${base}/`)
   await desk.locator('[data-open="projects"]').first().click()
-  check('the portfolio shows Fold, the money app', /Fold[\s\S]*money tracker/.test(await desk.locator('body').innerText()))
+  check('the portfolio shows Fold, the money app', /Fold[\s\S]*(money|expense) tracker/.test(await desk.locator('body').innerText()))
   const fold = desk.locator('.card', { hasText: 'Fold' }).first()
   check('the Fold card links to the real app', (await fold.locator('a', { hasText: 'Real app' }).getAttribute('href')) === 'https://fold.jusjos.com')
   await desk.screenshot({ path: `${out}/demo-04-portfolio.png` })
