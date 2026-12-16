@@ -105,7 +105,7 @@ books typed through the real parser on every visit, kept in memory, and no serve
 ## Put it online
 
 On any Ubuntu 24.04 server whose domain points at it (I use Oracle Cloud's free Ampere VM):
-`sudo bash deploy/setup.sh hisaab.example.com`. It installs Docker, opens ports 80 and 443, makes the secrets
+`sudo bash deploy/setup.sh fold.example.com`. It installs Docker, opens ports 80 and 443, makes the secrets
 (`deploy/.env`, never committed) and starts [deploy/compose.yml](deploy/compose.yml): Caddy in front with automatic
 HTTPS, then the app, PostgreSQL and Redis, each restarting on its own. Passkeys are tied to that domain.
 

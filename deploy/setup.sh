@@ -36,4 +36,4 @@ sed -i "s/^HISAAB_HOST=.*/HISAAB_HOST=$host/" "$here/.env"
 cd "$here"
 docker compose up -d --build
 docker compose ps
-echo "Hisaab is starting at https://$host (the certificate can take a minute on the first start)"
+echo "Fold is starting at https://$host (the certificate can take a minute on the first start)"
