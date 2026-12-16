@@ -99,15 +99,30 @@ running server started with `HISAAB_SMS=test`). End to end in Chrome, with a vir
 `node app/e2e/passkey.mjs`, `look.mjs` and `siri.mjs`. The WebAssembly build needs Emscripten: `emcmake cmake -S core -B core/build-wasm && cmake
 --build core/build-wasm && cd app && npm run core`.
 
-Demo: `cd app && npm run build:demo` builds the app into `app/dist-demo` for jusjos.com/hisaab: no sign-in, made-up
+Demo: `cd app && npm run build:demo` builds the app into `app/dist-demo` for jusjos.com/fold: no sign-in, made-up
 books typed through the real parser on every visit, kept in memory, and no server calls (`node app/e2e/demo.mjs <site>`).
 
 ## Put it online
 
-On any Ubuntu 24.04 server whose domain points at it (I use Oracle Cloud's free Ampere VM):
+On any Ubuntu 24.04 server whose domain points at it (I use Oracle Cloud's free tier):
 `sudo bash deploy/setup.sh fold.example.com`. It installs Docker, opens ports 80 and 443, makes the secrets
 (`deploy/.env`, never committed) and starts [deploy/compose.yml](deploy/compose.yml): Caddy in front with automatic
 HTTPS, then the app, PostgreSQL and Redis, each restarting on its own. Passkeys are tied to that domain.
+
+**Updating** is one command from your own computer: `bash deploy/update.sh ubuntu@fold.example.com`
+(`SSH_KEY=<key>` to pick a key). It sends the newest commit, backs the database up, keeps `deploy/.env` and the data,
+rebuilds and restarts, and waits until the app is healthy. The replaced code stays in `~/fold.old` on the server.
+New tables and columns need no migration step: the server applies `server/schema.sql` (all `IF NOT EXISTS`) on start.
+
+**Invites.** With `HISAAB_INVITE_ONLY=1` in `deploy/.env`, new accounts need an invite code. Someone without one taps
+"No code? Ask for one"; a single-use code (48 hours) is emailed to `HISAAB_OWNER_EMAIL` and to no one else, and the
+owner passes it on. Asking is limited to 3 an hour per address and 10 a day in all. Existing accounts sign in as
+before. The email goes out over SMTP: `HISAAB_MAIL=smtp`, `HISAAB_SMTP_HOST`, `HISAAB_SMTP_PORT` (587),
+`HISAAB_SMTP_USER`, `HISAAB_SMTP_PASSWORD` and `HISAAB_MAIL_FROM` (an approved sender; I use Oracle Email Delivery).
+
+**Backups off the server.** Every daily backup is also sent with a `PUT` to `HISAAB_BACKUP_UPLOAD_URL` + its file
+name, e.g. an Oracle Object Storage pre-authenticated write-only link to a private bucket, so the books survive
+losing the server. A failed upload is logged without the link. `python -m app.backup --upload` sends the newest now.
 
 ## Siri
 
@@ -118,6 +133,6 @@ instead.
 
 ## Status
 
-A complete build, not deployed. Running it for real needs HTTPS hosting on a domain: passkeys belong to the
-domain, set with `HISAAB_RP_ID` (e.g. `hisaab.example.com`) and `HISAAB_ORIGINS` (`https://hisaab.example.com`).
-Sign-in costs nothing. Phone sign-in is optional and needs an SMS provider (in India, with DLT registration).
+In use at https://fold.jusjos.com on an Oracle Cloud free server, invite only. The demo at
+https://jusjos.com/fold needs no sign-in. Passkeys belong to the domain (`HISAAB_RP_ID`, `HISAAB_ORIGINS`), and
+sign-in costs nothing. Phone sign-in is optional and needs an SMS provider (in India, with DLT registration).

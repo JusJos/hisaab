@@ -28,7 +28,7 @@ def test_sign_in_with_a_code(client, sms):
     r = client.post("/api/auth/code", json={"phone": "98765 43210"})
     assert r.status_code == 202
     code = r.json()["test_code"]
-    assert sms.outbox == [("+919876543210", f"{code} is your Hisaab code. It expires in 5 minutes. Don't share it.")]
+    assert sms.outbox == [("+919876543210", f"{code} is your Fold code. It expires in 5 minutes. Don't share it.")]
 
     r = client.post("/api/auth/verify", json={"phone": "+919876543210", "code": code, "device": "iPhone"})
     assert r.status_code == 200 and r.json()["new"] is True

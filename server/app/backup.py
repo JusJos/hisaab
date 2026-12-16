@@ -1,12 +1,15 @@
 """Backups of the whole database with pg_dump: one a day while the server runs, the newest 14 kept.
 
-Turned on by HISAAB_BACKUP_DIR. A backup is pg_dump's custom format (compressed; pg_restore can bring back the
+Turned on by HISAAB_BACKUP_DIR. With HISAAB_BACKUP_UPLOAD_URL each new backup is also uploaded (an HTTP PUT to
+that URL + the file name: an Oracle Object Storage write-only pre-authenticated link), so losing the server
+doesn't lose the books; a failed upload is logged and the local copy stays. A backup is pg_dump's custom format (compressed; pg_restore can bring back the
 whole database or one table). It's written under a temporary name and renamed only when complete, so a crash
 mid-dump never leaves a file that looks like a backup but isn't. The password goes to pg_dump in its
 environment, not on the command line, where other programs on the machine could read it.
 
     python -m app.backup             make one now (uses HISAAB_DATABASE_URL and HISAAB_BACKUP_DIR)
     python -m app.backup --list      list the backups
+    python -m app.backup --upload    upload the newest one now (uses HISAAB_BACKUP_UPLOAD_URL)
 
 Restore into an empty database: pg_restore --no-owner -d <database url> <file>
 """
@@ -18,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -69,12 +73,23 @@ def make_backup(database_url: str, folder: Path, keep: int = KEEP, now: datetime
     return final
 
 
+def upload(path: Path, url: str, timeout_s: int = 300) -> None:
+    """PUTs one backup to url + its file name. Raises on any answer other than 2xx."""
+    request = urllib.request.Request(url + path.name, data=path.read_bytes(), method="PUT",
+                                     headers={"Content-Type": "application/octet-stream"})
+    with urllib.request.urlopen(request, timeout=timeout_s) as answer:
+        if not 200 <= answer.status < 300:
+            raise RuntimeError(f"upload answered {answer.status}")
+
+
 class BackupScheduler:
     """Checks every hour; makes a backup when the newest is a day old. A Redis lock keeps two server processes
     from both making one."""
 
-    def __init__(self, database_url: str, folder: Path, redis_client, check_s: int = 3600):
+    def __init__(self, database_url: str, folder: Path, redis_client, check_s: int = 3600,
+                 upload_url: str | None = None):
         self.url, self.folder, self.redis, self.check_s = database_url, folder, redis_client, check_s
+        self.upload_url = upload_url
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="backups", daemon=True)
 
@@ -93,11 +108,23 @@ class BackupScheduler:
         while True:
             try:
                 if self.due() and self.redis.set("lock:backup", "1", nx=True, ex=1800):
-                    log.info("backup written: %s", make_backup(self.url, self.folder))
+                    written = make_backup(self.url, self.folder)
+                    log.info("backup written: %s", written)
+                    if self.upload_url:
+                        self.send(written)
             except Exception:
                 log.exception("backup failed")
             if self._stop.wait(self.check_s):
                 return
+
+    def send(self, path: Path) -> bool:
+        try:
+            upload(path, self.upload_url or "")
+            log.info("backup uploaded: %s", path.name)
+            return True
+        except Exception as e:  # the URL holds a secret token: log the reason, never the URL
+            log.error("backup upload failed for %s: %s", path.name, getattr(e, "reason", None) or type(e).__name__)
+            return False
 
 
 def main(argv: list[str]) -> int:
@@ -108,6 +135,14 @@ def main(argv: list[str]) -> int:
     if "--list" in argv:
         for f in backups(folder):
             print(f"{f.name}  {f.stat().st_size / 1024:,.0f} KB")
+        return 0
+    if "--upload" in argv:
+        if not settings.backup_upload_url or not backups(folder):
+            print("nothing to upload: set HISAAB_BACKUP_UPLOAD_URL and make a backup first")
+            return 1
+        newest = backups(folder)[-1]
+        upload(newest, settings.backup_upload_url)
+        print(f"uploaded {newest.name}")
         return 0
     print(make_backup(settings.database_url, folder))
     return 0

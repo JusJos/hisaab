@@ -21,6 +21,8 @@ from .config import Settings
 from .core import Core
 from .db import Database
 from .errors import AppError, NotFound
+from .invites import Invites
+from .mail import Mailer, SmtpMailer
 from .passkeys import PasskeyService
 from .reminders import PushSender, Scheduler, WebPush
 
@@ -40,7 +42,8 @@ def log_to(folder: Path) -> None:
     log.setLevel(logging.INFO)
 
 
-def create_app(settings: Settings | None = None, sms: SmsSender | None = None, push: PushSender | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, sms: SmsSender | None = None, push: PushSender | None = None,
+               mailer: Mailer | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
@@ -53,9 +56,14 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
         app.state.redis = redis.Redis.from_url(settings.redis_url, socket_timeout=2)
         app.state.sms = sms or (TestSms() if settings.sms == "test" else ConsoleSms())
         app.state.auth = AuthService(app.state.db, RateLimiter(app.state.redis), app.state.sms, settings.secret,
-                                     settings.session_days)
+                                     settings.session_days, allow_new=not settings.invite_only)
+        app.state.mailer = mailer or (SmtpMailer(settings.smtp_host, settings.smtp_port, settings.smtp_user,
+                                                 settings.smtp_password, settings.mail_from)
+                                      if settings.mail == "smtp" else None)
+        app.state.invites = (Invites(app.state.redis, app.state.auth.limiter, app.state.mailer, settings.owner_email,
+                                     settings.site) if settings.invite_only else None)
         app.state.passkeys = PasskeyService(app.state.db, app.state.redis, app.state.auth.limiter, settings.rp_id,
-                                            settings.origins, settings.session_days)
+                                            settings.origins, settings.session_days, app.state.invites)
         app.state.push = push or (WebPush(app.state.db) if settings.push == "web" else None)
         scheduler = None
         if app.state.push and settings.reminders:
@@ -63,7 +71,8 @@ def create_app(settings: Settings | None = None, sms: SmsSender | None = None, p
             scheduler.start()
         backups = None
         if settings.backup_dir:
-            backups = BackupScheduler(settings.database_url, settings.backup_dir, app.state.redis)
+            backups = BackupScheduler(settings.database_url, settings.backup_dir, app.state.redis,
+                                      upload_url=settings.backup_upload_url)
             backups.start()
         try:
             yield

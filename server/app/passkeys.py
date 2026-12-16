@@ -38,6 +38,7 @@ from webauthn.registration.verify_registration_response import VerifiedRegistrat
 from .auth import RateLimiter, Session, open_session
 from .db import Database
 from .errors import BadRequest, NotFound, TooMany
+from .invites import Invites
 
 RP_NAME = "Fold"
 CHALLENGE_TTL = 300  # seconds a ticket lives in Redis
@@ -73,9 +74,10 @@ class SignedIn:
 
 class PasskeyService:
     def __init__(self, db: Database, client: redis_lib.Redis, limiter: RateLimiter, rp_id: str,
-                 origins: tuple[str, ...], session_days: int):
+                 origins: tuple[str, ...], session_days: int, invites: Invites | None = None):
         self.db, self.redis, self.limiter = db, client, limiter
         self.rp_id, self.origins, self.session_days = rp_id, list(origins), session_days
+        self.invites = invites  # set: new accounts need an invite code (invites.py)
 
     # ---- challenges: one ticket per ceremony, used once
 
@@ -130,17 +132,20 @@ class PasskeyService:
         if not row:
             raise BadRequest("This passkey is already saved", code="passkey_exists")
 
-    def new_account_options(self, name: str, ip: str) -> dict:
+    def new_account_options(self, name: str, ip: str, invite: str | None = None) -> dict:
         """Step 1 of sign-up. The account isn't made until the passkey comes back (step 2)."""
         name = (name or "").strip()[:60]
         if not name:
             raise BadRequest("Please enter your name", code="name_needed")
         self._limit(f"pk:new:{ip}", 10)
-        return self._creation("new", uuid4(), name, [], name=name)
+        extra = {"invite": self.invites.check(invite)} if self.invites else {}
+        return self._creation("new", uuid4(), name, [], name=name, **extra)
 
     def create_account(self, ticket: str, credential: dict[str, Any], device: str) -> SignedIn:
         state = self._take(ticket, "new")
         v = self._verify_new(state, credential)
+        if self.invites:
+            self.invites.use(state.get("invite", ""))
         user_id, code = UUID(state["user"]), make_recovery_code()
         with self.db.tx() as conn:
             conn.execute("INSERT INTO users (id, name) VALUES (%s, %s)", (user_id, state["name"]))

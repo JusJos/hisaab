@@ -41,9 +41,11 @@ def bearer(token):
 
 
 def test_the_sign_in_screen_offers_phone_codes_only_with_an_sms_sender(client, app, monkeypatch):
-    assert client.get("/api/auth/methods").json() == {"passkey": True, "phone": True, "phone_test": True}
+    assert client.get("/api/auth/methods").json() == {"passkey": True, "phone": True, "phone_test": True,
+                                                      "invite": False}
     monkeypatch.setattr(app.state, "settings", replace(app.state.settings, sms="off"))
-    assert client.get("/api/auth/methods").json() == {"passkey": True, "phone": False, "phone_test": False}
+    assert client.get("/api/auth/methods").json() == {"passkey": True, "phone": False, "phone_test": False,
+                                                      "invite": False}
     r = client.post("/api/auth/code", json={"phone": "9876543210"})
     assert r.status_code == 404 and r.json()["error"] == "phone_off"
 

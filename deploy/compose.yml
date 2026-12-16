@@ -1,4 +1,4 @@
-# Hisaab on one server, behind HTTPS: Caddy (certificates from Let's Encrypt, renewed on its own), the app,
+# Fold on one server, behind HTTPS: Caddy (certificates from Let's Encrypt, renewed on its own), the app,
 # PostgreSQL and Redis. Only Caddy is reachable from outside. Secrets live in deploy/.env (made by setup.sh).
 #   cd deploy && docker compose up -d --build
 services:
@@ -25,6 +25,17 @@ services:
       HISAAB_ORIGINS: https://${HISAAB_HOST}
       HISAAB_SECURE_COOKIES: "1"
       HISAAB_BACKUP_DIR: /backups
+      HISAAB_BACKUP_UPLOAD_URL: ${HISAAB_BACKUP_UPLOAD_URL:-}
+      HISAAB_SITE: https://${HISAAB_HOST}
+      # sign-up by invite, the code emailed to the owner only (set these in deploy/.env; README: Invites)
+      HISAAB_INVITE_ONLY: ${HISAAB_INVITE_ONLY:-0}
+      HISAAB_OWNER_EMAIL: ${HISAAB_OWNER_EMAIL:-}
+      HISAAB_MAIL: ${HISAAB_MAIL:-off}
+      HISAAB_SMTP_HOST: ${HISAAB_SMTP_HOST:-}
+      HISAAB_SMTP_PORT: ${HISAAB_SMTP_PORT:-587}
+      HISAAB_SMTP_USER: ${HISAAB_SMTP_USER:-}
+      HISAAB_SMTP_PASSWORD: ${HISAAB_SMTP_PASSWORD:-}
+      HISAAB_MAIL_FROM: ${HISAAB_MAIL_FROM:-}
       # only Caddy can reach the app, so the client address it forwards is the visitor's (rate limits use it)
       FORWARDED_ALLOW_IPS: "*"
     volumes: [backups:/backups]

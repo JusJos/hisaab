@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from .auth import AuthService, Session, find_session
-from .errors import Forbidden, NotFound, TooMany, Unauthorized
+from .errors import BadRequest, Forbidden, NotFound, TooMany, Unauthorized
 from .money import CATEGORIES, Ledger
 from .passkeys import PasskeyService, SignedIn
 from .quick import quick
@@ -113,8 +113,19 @@ def _phone_on(request: Request) -> None:
 @router.get("/auth/methods")
 def methods(request: Request) -> dict:
     """What the sign-in screen offers. Passkeys always (they're free); phone codes only with an SMS sender."""
-    sms = request.app.state.settings.sms
-    return {"passkey": True, "phone": sms != "off", "phone_test": sms == "test"}
+    settings = request.app.state.settings
+    return {"passkey": True, "phone": settings.sms != "off", "phone_test": settings.sms == "test",
+            "invite": settings.invite_only}
+
+
+@router.post("/auth/invite", dependencies=[Depends(client_header)])
+def ask_for_invite(request: Request) -> dict:
+    """Emails a new invite code to the owner. The answer never carries the code."""
+    invites = request.app.state.invites
+    if not invites:
+        raise BadRequest("Anyone can make an account here: no invite needed.", code="invites_off")
+    invites.ask(client_ip(request))
+    return {"sent": True}
 
 
 class PhoneIn(BaseModel):
@@ -151,6 +162,7 @@ def verify(body: VerifyIn, request: Request, response: Response) -> dict:
 
 class NewAccountIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+    invite: str | None = Field(default=None, max_length=40)  # needed when sign-up is by invite only
 
 
 class PasskeyIn(BaseModel):
@@ -175,7 +187,7 @@ def _with_code(request: Request, response: Response, done: SignedIn, new: bool) 
 
 @router.post("/auth/passkey/new-options", dependencies=[Depends(client_header)])
 def new_account_options(body: NewAccountIn, request: Request) -> dict:
-    return _passkeys(request).new_account_options(body.name, client_ip(request))
+    return _passkeys(request).new_account_options(body.name, client_ip(request), body.invite)
 
 
 @router.post("/auth/passkey/new", dependencies=[Depends(client_header)])

@@ -124,9 +124,11 @@ def find_session(conn: psycopg.Connection, token: str) -> Session:
 
 
 class AuthService:
-    def __init__(self, db: Database, limiter: RateLimiter, sms: SmsSender, secret: bytes, session_days: int = 180):
+    def __init__(self, db: Database, limiter: RateLimiter, sms: SmsSender, secret: bytes, session_days: int = 180,
+                 allow_new: bool = True):
         self.db, self.limiter, self.sms, self.secret = db, limiter, sms, secret
         self.session_days = session_days
+        self.allow_new = allow_new  # False when sign-up is by invite only: a phone code then only signs in
 
     def _hash(self, phone: str, code: str) -> bytes:
         return hmac.new(self.secret, f"{phone}:{code}".encode(), hashlib.sha256).digest()
@@ -145,7 +147,7 @@ class AuthService:
                    ON CONFLICT (phone) DO UPDATE SET code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
                                                      attempts = 0, created_at = now()""",
                 (phone, self._hash(phone, code), datetime.now(timezone.utc) + CODE_TTL))
-        self.sms.send(phone, f"{code} is your Hisaab code. It expires in 5 minutes. Don't share it.")
+        self.sms.send(phone, f"{code} is your Fold code. It expires in 5 minutes. Don't share it.")
         return phone, code
 
     def verify(self, raw_phone: str, code: str, device_name: str, ip: str) -> tuple[str, Session, bool]:
@@ -177,6 +179,8 @@ class AuthService:
             raise BadRequest(f"Wrong code. {left} {'try' if left == 1 else 'tries'} left.", code="code_wrong")
 
         with self.db.tx() as conn:
+            if not self.allow_new and not conn.execute("SELECT 1 FROM users WHERE phone = %s", (phone,)).fetchone():
+                raise BadRequest("New accounts need an invite code: use Create account.", code="invite_needed")
             user = conn.execute(
                 """INSERT INTO users (phone) VALUES (%s) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
                    RETURNING id, (xmax = 0) AS created""", (phone,)).fetchone()

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Ubuntu 24.04 server (Oracle Cloud's free Ampere VM, or any other), then start Hisaab.
+# One-time setup of a fresh Ubuntu 24.04 server (Oracle Cloud's free Ampere VM, or any other), then start Fold.
 # Run from the repo:  sudo bash deploy/setup.sh hisaab.example.com
 # Safe to run again: it keeps deploy/.env (the secrets) and only rebuilds and restarts.
 set -euo pipefail

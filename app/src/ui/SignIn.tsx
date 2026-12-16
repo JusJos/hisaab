@@ -1,6 +1,7 @@
 /* Sign in. Passkeys first: Face ID, a fingerprint or the screen lock, free and with nothing to type or remember.
  * A new account gets a recovery code (shown once) for a lost phone. Phone number + SMS code appears only when
- * the server has an SMS sender (GET /api/auth/methods), since every SMS costs money. */
+ * the server has an SMS sender (GET /api/auth/methods), since every SMS costs money. When sign-up is by invite
+ * only, a new account needs a code; asking for one emails it to the owner, never to the asker. */
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, Offline } from '../api'
 import { createPasskey, passkeyTrouble, passkeysWork, signWithPasskey, type Json } from '../lib/passkey'
@@ -14,7 +15,7 @@ export function deviceName(): string {
   return browser ? `${os} · ${browser}` : os
 }
 
-interface Methods { passkey: boolean; phone: boolean; phone_test: boolean }
+interface Methods { passkey: boolean; phone: boolean; phone_test: boolean; invite?: boolean }
 interface Done { user_id: string; device_id: string; new: boolean; recovery_code?: string }
 type Step = 'start' | 'new' | 'recover' | 'saved' | 'phone' | 'code'
 
@@ -24,6 +25,8 @@ export function SignIn() {
   const [methods, setMethods] = useState<Methods>({ passkey: true, phone: false, phone_test: false })
   const [step, setStep] = useState<Step>('start')
   const [name, setName] = useState('')
+  const [invite, setInvite] = useState('')
+  const [asked, setAsked] = useState(false)
   const [recovery, setRecovery] = useState('')
   const [done, setDone] = useState<Done | null>(null)
   const [added, setAdded] = useState(false)
@@ -71,7 +74,8 @@ export function SignIn() {
   const create = (e: FormEvent) => {
     e.preventDefault()
     void run(async () => {
-      const start = await api.post<{ ticket: string; options: Json }>('/api/auth/passkey/new-options', { name: name.trim() })
+      const start = await api.post<{ ticket: string; options: Json }>('/api/auth/passkey/new-options',
+        { name: name.trim(), ...(methods.invite ? { invite } : {}) })
       const credential = await createPasskey(start.options)
       const r = await api.post<Done>('/api/auth/passkey/new', { ticket: start.ticket, credential, device: deviceName() })
       setDone(r)
@@ -79,6 +83,11 @@ export function SignIn() {
       setStep('saved')
     })
   }
+
+  const askInvite = () => run(async () => {
+    await api.post('/api/auth/invite')
+    setAsked(true)
+  })
 
   const recover = (e: FormEvent) => {
     e.preventDefault()
@@ -160,8 +169,21 @@ export function SignIn() {
             <span>{t('yourName')}</span>
             <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name" autoFocus required maxLength={60} />
           </label>
+          {methods.invite && (
+            <>
+              <label className="field">
+                <span>{t('inviteCode')}</span>
+                <input className="mono" value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} required
+                  autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} placeholder="XXXX-XXXX" />
+              </label>
+              {asked ? <p className="notice">{t('inviteSent')}</p>
+                : <button type="button" className="link" onClick={askInvite} disabled={busy}>{t('askInvite')}</button>}
+            </>
+          )}
           <p className="muted small">{t('newHint')}</p>
-          <button className="primary" disabled={busy || !name.trim()}>{t('createPasskey')}</button>
+          <button className="primary" disabled={busy || !name.trim() || (!!methods.invite && invite.replace(/[^0-9A-Z]/gi, '').length < 8)}>
+            {t('createPasskey')}
+          </button>
           {back}
         </form>
       )}

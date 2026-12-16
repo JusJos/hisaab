@@ -2,14 +2,16 @@
 the password never reaches the command line."""
 import os
 import subprocess
+import threading
 import time
 from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import psycopg
 import pytest
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from app.backup import BackupScheduler, _connection, backups, find_tool, make_backup
+from app.backup import BackupScheduler, _connection, backups, find_tool, make_backup, upload
 
 from .conftest import DB_URL
 from .test_entries import chai
@@ -104,3 +106,45 @@ def test_a_backup_is_due_once_a_day(tmp_path):
     day_old = time.time() - timedelta(days=1, minutes=1).total_seconds()
     os.utime(fresh, (day_old, day_old))
     assert scheduler.due()
+
+
+def put_server(status: int):
+    """A local stand-in for Object Storage: keeps what is PUT to it, answers with the given status."""
+    got: dict[str, bytes] = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_PUT(self):
+            got[self.path] = self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(status)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, got
+
+
+def test_a_backup_is_uploaded_under_its_own_name(tmp_path):
+    server, got = put_server(200)
+    dump = tmp_path / "hisaab_2026-12-16_010000.dump"
+    dump.write_bytes(b"the whole database")
+    try:
+        upload(dump, f"http://127.0.0.1:{server.server_port}/p/secret-token/n/ns/b/fold-backups/o/")
+    finally:
+        server.shutdown()
+    assert got == {"/p/secret-token/n/ns/b/fold-backups/o/hisaab_2026-12-16_010000.dump": b"the whole database"}
+
+
+def test_a_refused_upload_is_logged_without_the_secret_link(tmp_path, caplog):
+    server, _ = put_server(403)
+    dump = tmp_path / "hisaab_2026-12-16_010000.dump"
+    dump.write_bytes(b"x")
+    url = f"http://127.0.0.1:{server.server_port}/p/secret-token/o/"
+    try:
+        sent = BackupScheduler(DB_URL, tmp_path, None, upload_url=url).send(dump)
+    finally:
+        server.shutdown()
+    assert sent is False and dump.exists()  # the local copy stays
+    assert "upload failed" in caplog.text and "secret-token" not in caplog.text
