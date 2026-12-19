@@ -1,5 +1,7 @@
 # Fold on one server, behind HTTPS: Caddy (certificates from Let's Encrypt, renewed on its own), the app,
 # PostgreSQL and Redis. Only Caddy is reachable from outside. Secrets live in deploy/.env (made by setup.sh).
+# Caddy also serves the sites other apps put in /srv/caddy-sites; it reaches them over the "edge" network, which
+# holds only Caddy and those apps (never the database or Redis).
 #   cd deploy && docker compose up -d --build
 services:
   caddy:
@@ -10,8 +12,10 @@ services:
       HISAAB_HOST: ${HISAAB_HOST:?set HISAAB_HOST in deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/caddy-sites:/etc/caddy/sites:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks: [default, edge]
     depends_on: [app]
 
   app:
@@ -59,6 +63,10 @@ services:
     image: redis:8
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+networks:
+  edge:
+    name: edge
 
 volumes:
   db:

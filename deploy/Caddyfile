@@ -7,3 +7,6 @@
 	}
 	reverse_proxy app:8000
 }
+
+# Other apps on this server add their own sites as files in /srv/caddy-sites (Callback's deploy writes one there).
+import /etc/caddy/sites/*.caddy
