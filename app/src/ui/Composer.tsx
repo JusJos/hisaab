@@ -11,7 +11,8 @@ import { dayLabel, today } from '../lib/dates'
 import { entryValues, missing, planValues, toDraft, withKind, type Draft, type EntryDraft, type EntryKind, type PlanDraft } from '../lib/drafts'
 import type { Key } from '../lib/i18n'
 import { parseRupees, rupees, rupeesInput } from '../lib/money'
-import { canListen, listen, type Listening } from '../lib/speech'
+import { canListen, listen, type Listening, type Trouble } from '../lib/speech'
+import { suggester } from '../lib/suggest'
 import { getBooks, toast, useApp, useLive, useT } from '../store'
 import { Answer } from './Answer'
 import { Chip, Icon } from './kit'
@@ -45,7 +46,11 @@ export function Composer() {
   const [repeat, setRepeat] = useState<Record<number, boolean>>({})
   const [shake, setShake] = useState(false)
   const [listening, setListening] = useState<Listening | null>(null)
+  const [focused, setFocused] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  // suggestions learned from what you typed before (newest 500 entries is plenty)
+  const past = useLive((b) => b.entries({ limit: 500 }))
+  const suggest = useMemo(() => suggester(past ?? []), [past])
   const mirror = useRef<HTMLDivElement>(null)
 
   function read(value: string) {
@@ -122,12 +127,17 @@ export function Composer() {
       listening.stop()
       return
     }
-    const l = listen(lang, (heard) => read(heard), (error) => {
+    input.current?.blur() // the keyboard's own dictation and this one must not both want the microphone
+    const say: Record<Trouble, Key> = { denied: 'voiceDenied', 'no-mic': 'voiceNoMic', network: 'voiceNetwork', nothing: 'voiceNothing', busy: 'voiceBusy' }
+    const l = listen(lang, (heard) => read(heard), (trouble) => {
       setListening(null)
-      if (error) toast(error === 'not-allowed' ? 'Microphone permission is off' : t('error'))
+      if (trouble) toast(t(say[trouble]))
     })
+    if (!l) toast(t('voiceDenied'))
     setListening(l)
   }
+
+  const ideas = listening ? [] : focused || text ? suggest(text, 3) : []
 
   const missingLabel: Record<string, Key> = { amount: 'needsAmount', category: 'needsCategory', person: 'needsPerson', date: 'needsDate' }
   const current = picking ? drafts[picking.index] : null
@@ -152,10 +162,21 @@ export function Composer() {
           )}
         </div>
       )}
+      {ideas.length > 0 && (
+        <div className="suggest" aria-label={t('suggestions')}>
+          {ideas.map((s) => (
+            <button key={s} type="button" className="suggest-chip"
+              onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { read(s); input.current?.focus() }}>{s}</button>
+          ))}
+        </div>
+      )}
       <form className="bar" onSubmit={add}>
         <div className="hl-wrap">
           <div className="hl" ref={mirror} aria-hidden="true"><Highlight text={text} spans={spans} /></div>
-          <input ref={input} className="hl-input" value={text} onChange={(e) => read(e.target.value)} placeholder={t('placeholder')}
+          <input ref={input} className="hl-input" value={text} onChange={(e) => read(e.target.value)}
+            placeholder={listening ? t('listening') : t('placeholder')}
+            onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)}
             onScroll={(e) => mirror.current && (mirror.current.scrollLeft = e.currentTarget.scrollLeft)}
             enterKeyHint="done" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={2000} aria-label={t('placeholder')} />
         </div>

@@ -8,6 +8,23 @@ export function today(now: Date = new Date()): string {
   return iso(now)
 }
 
+/** "14:05", the 24-hour time on the phone's clock, of an ISO timestamp; '' when there is none. */
+export function clock(stamp: string | undefined | null): string {
+  if (!stamp) return ''
+  const d = new Date(stamp)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** The time an entry was added, but only when it was added on the day it is for: "chai yesterday", added this
+ * morning, has no time of its own, so it shows none rather than a wrong one. */
+export function addedTime(createdAt: string | undefined | null, day: string): string {
+  if (!createdAt) return ''
+  const d = new Date(createdAt)
+  if (Number.isNaN(d.getTime()) || iso(d) !== day) return ''
+  return clock(createdAt)
+}
+
 export function parseIso(s: string): Date {
   const [y, m, d] = s.split('-').map(Number)
   return new Date(y, m - 1, d)

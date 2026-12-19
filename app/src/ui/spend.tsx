@@ -33,10 +33,11 @@ const GAP = 12        // between things
 
 interface Placed { s: Spend; i: number; x: number; size: number; above: boolean; row: number; right: boolean }
 
-/** Up to four things in a row, biggest near the middle; labels alternate above and below so no line crosses. */
-function place(items: Spend[], width: number) {
+/** Up to four things in a row, biggest near the middle; labels alternate above and below so no line crosses.
+ * max is the biggest amount on any page, so a thing on the second page is sized against the first. */
+function place(items: Spend[], width: number, max: number) {
   const shown = items.slice(0, 4)
-  const max = Math.max(1, shown[0]?.paise ?? 1)
+  max = Math.max(1, max, shown[0]?.paise ?? 1)
   let sizes = shown.map((s) => 40 + 58 * Math.sqrt(Math.max(0, s.paise) / max))  // area follows the money
   const order = [1, 0, 2, 3].filter((k) => k < shown.length)
   const room = width - 8 - GAP * (shown.length - 1)
@@ -70,21 +71,69 @@ function tagLeft(p: Placed, tw: number, width: number, pair: boolean) {
   return Math.max(0, Math.min(width - tw, reachLeft ? cx + 20 - tw : cx - 20))
 }
 
+const PER_PAGE = 4
+
+/** Every category of the month: the top four as things on the page, and the rest four at a time on the pages you
+ * swipe to. Sizes compare across all pages, and every thing keeps its [icon][NAME][₹] label. */
 export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
-  const stage = useRef<HTMLDivElement>(null)
-  const tags = useRef<Record<string, HTMLDivElement | null>>({})
+  const wrap = useRef<HTMLDivElement>(null)
+  const pagesEl = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(358)
-  const [tagSize, setTagSize] = useState<Record<string, number>>({})
+  const [page, setPage] = useState(0)
 
   useLayoutEffect(() => {
-    const el = stage.current
+    const el = wrap.current
     if (!el) return
-    const measure = () => setWidth(el.clientWidth)
+    const measure = () => setWidth(Math.min(560, el.clientWidth))
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  if (!items.length) return null
+  const max = Math.max(...items.map((s) => s.paise), 1)
+  const pages: Spend[][] = []
+  for (let i = 0; i < items.length; i += PER_PAGE) pages.push(items.slice(i, i + PER_PAGE))
+  const go = (n: number) => {
+    const el = pagesEl.current
+    if (el) el.scrollTo({ left: n * el.clientWidth, behavior: 'smooth' })
+  }
+  const hi = lang === 'hi'
+
+  return (
+    <div className="spendmap-wrap" ref={wrap}>
+      <div className="spendmap-pages" ref={pagesEl}
+        onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
+        {pages.map((p, n) => (
+          <div key={n} className="spendmap-page" aria-hidden={n !== page || undefined}>
+            <Stage items={p} max={max} width={width} lang={lang} first={n * PER_PAGE} />
+          </div>
+        ))}
+      </div>
+      {pages.length > 1 && (
+        <div className="spendmap-nav">
+          <span className="spendmap-count">
+            {page * PER_PAGE + 1}–{Math.min(items.length, (page + 1) * PER_PAGE)} {hi ? 'में से' : 'of'} {items.length}
+          </span>
+          <span className="spendmap-dots">
+            {pages.map((_, n) => (
+              <button key={n} className={n === page ? 'on' : undefined} onClick={() => go(n)}
+                aria-label={hi ? `पेज ${n + 1}` : `Page ${n + 1}`} aria-current={n === page || undefined} />
+            ))}
+          </span>
+          <button className="spendmap-next link small" onClick={() => go(page + 1 < pages.length ? page + 1 : 0)}>
+            {page + 1 < pages.length ? (hi ? 'और →' : 'More →') : (hi ? '← शुरू' : '← Top')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Stage({ items, max, width, lang, first }: { items: Spend[]; max: number; width: number; lang: Lang; first: number }) {
+  const tags = useRef<Record<string, HTMLDivElement | null>>({})
+  const [tagSize, setTagSize] = useState<Record<string, number>>({})
 
   const key = items.map((s) => `${s.id}:${s.paise}`).join('|')
   useLayoutEffect(() => {
@@ -93,13 +142,12 @@ export function SpendMap({ items, lang }: { items: Spend[]; lang: Lang }) {
     setTagSize(next)
   }, [key, lang, width])
 
-  if (!items.length) return null
-  const { placed, base, height } = place(items, width)
+  const { placed, base, height } = place(items, width, max)
   const pair = (p: Placed) => placed.filter((q) => q.above === p.above).length === 2
 
   return (
-    <div className="spendmap" ref={stage} style={{ height }} role="img"
-      aria-label={placed.map((p) => `${categoryLabel(p.s.id, lang)} ${rupees(p.s.paise)}`).join(', ')}>
+    <div className="spendmap" style={{ height, width }} role="img"
+      aria-label={placed.map((p) => `${first + p.i + 1}. ${categoryLabel(p.s.id, lang)} ${rupees(p.s.paise)}`).join(', ')}>
       {placed.map((p, n) => {
         const box = p.size * 1.15
         return (

@@ -3,7 +3,7 @@ import type { Card, Entry } from '../data/books'
 import { InvalidEntry } from '../data/books'
 import { accountName } from '../lib/accounts'
 import { categoryIcon, categoryLabel } from '../lib/categories'
-import { dayLabel } from '../lib/dates'
+import { addedTime, clock, dayLabel, iso, shortDate } from '../lib/dates'
 import type { EntryKind } from '../lib/drafts'
 import type { Key } from '../lib/i18n'
 import { parseRupees, rupees, rupeesInput } from '../lib/money'
@@ -36,6 +36,7 @@ export function EntryRow({ e, cards, onOpen }: { e: Entry; cards: Card[]; onOpen
     : accountName(e.from_account ?? e.to_account, cards, lang)
   if (where) parts.push(where)
   const incoming = e.kind === 'income' || e.kind === 'borrow' || e.kind === 'collect'
+  const time = addedTime(e.created_at, e.occurred_on)
   return (
     <button className="entry" onClick={() => onOpen(e)}>
       <span className="entry-icon" aria-hidden="true">{icon}</span>
@@ -43,8 +44,11 @@ export function EntryRow({ e, cards, onOpen }: { e: Entry; cards: Card[]; onOpen
         <span className="entry-title">{entryTitle(e, lang, t)}</span>
         <span className="entry-sub">{parts.join(' · ')}</span>
       </span>
-      <span className={`entry-amount ${incoming ? 'in' : e.kind === 'transfer' ? 'moved' : ''}`}>
-        {incoming ? '+' : ''}{rupees(e.amount_paise)}
+      <span className="entry-end">
+        <span className={`entry-amount ${incoming ? 'in' : e.kind === 'transfer' ? 'moved' : ''}`}>
+          {incoming ? '+' : ''}{rupees(e.amount_paise)}
+        </span>
+        {time && <time className="entry-time" dateTime={e.created_at}>{time}</time>}
       </span>
     </button>
   )
@@ -168,6 +172,9 @@ export function EntrySheet({ entry, cards, onClose }: { entry: Entry; cards: Car
           <input value={e.note} maxLength={200} onChange={(x) => setE({ ...e, note: x.target.value })} />
         </label>
         {entry.said && <p className="muted small">{t('youSaid')}: “{entry.said}”</p>}
+        {entry.created_at && clock(entry.created_at) && (
+          <p className="muted small">{t('addedOn')}: {shortDate(iso(new Date(entry.created_at)), lang)}, {clock(entry.created_at)}</p>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="row-between">
           <button className="danger-link" onClick={remove}><Icon name="x" size={18} /> {t('delete')}</button>

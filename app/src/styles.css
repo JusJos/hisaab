@@ -192,6 +192,16 @@ a { color: inherit; }
 
 /* the spend map: things on the page, labelled on thin lines */
 .spendmap { position: relative; width: 100%; max-width: 560px; margin: 0 auto; }
+.spendmap-wrap { width: 100%; }
+.spendmap-pages { display: flex; align-items: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.spendmap-pages::-webkit-scrollbar { display: none; }
+.spendmap-page { flex: 0 0 100%; scroll-snap-align: start; display: flex; justify-content: center; }
+.spendmap-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.spendmap-count { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); min-width: 72px; }
+.spendmap-dots { display: flex; gap: 6px; }
+.spendmap-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 4px; background: var(--line); transition: width .2s var(--ease), background .2s; }
+.spendmap-dots button.on { width: 18px; background: var(--ink); }
+.spendmap-next { min-width: 72px; text-align: right; }
 .thing {
   position: absolute; display: grid; place-items: center; line-height: 1; z-index: 1;
   filter: drop-shadow(0 8px 6px rgba(20, 24, 20, .14)); animation: thing-in .6s var(--ease) both; animation-delay: calc(var(--i) * 80ms);
@@ -220,6 +230,8 @@ button.entry:active { background: var(--sunken); }
 .entry-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry-sub { font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .entry-amount { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.entry-end { display: grid; justify-items: end; gap: 2px; }
+.entry-time { font: 500 11px var(--mono); color: var(--ink-2); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .entry-amount.in { color: var(--accent); }
 .entry-amount.moved { color: var(--ink-2); }
 .day { margin-bottom: 16px; }
@@ -237,7 +249,16 @@ button.entry:active { background: var(--sunken); }
 .bar { display: flex; align-items: center; gap: 4px; background: var(--surface); border-radius: var(--radius); padding: 4px; box-shadow: var(--shadow); border: 1px solid var(--ink); }
 .bar .send { background: var(--forest); color: var(--cream); border-radius: var(--radius-s); }
 .bar .send:disabled { background: var(--sunken); color: var(--ink-3); opacity: 1; }
-.bar .mic.on { background: var(--bad-soft); color: var(--bad); }
+.bar .mic.on { background: var(--bad-soft); color: var(--bad); animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 50% { box-shadow: 0 0 0 6px var(--bad-soft); } }
+.suggest { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
+.suggest::-webkit-scrollbar { display: none; }
+.suggest-chip {
+  flex: none; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 7px 12px; border-radius: 999px; border: 1px solid var(--ink); background: var(--surface);
+  font: 500 14px var(--sans, inherit); color: var(--ink); animation: fade-in .15s forwards; opacity: 0;
+}
+.suggest-chip:active { background: var(--sunken); }
 
 .hl-wrap { position: relative; flex: 1; min-width: 0; height: 44px; }
 .hl, .hl-input {
